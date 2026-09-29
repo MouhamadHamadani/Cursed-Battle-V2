@@ -117,8 +117,10 @@ class CombatService
     {
         // Resolve any due session before the pre-check, and outside the
         // transaction below (ADR-002 §2) — a finished shift must not block
-        // an attack.
+        // an attack. The defender's too: they are about to be locked, fought
+        // and written, so a drill that already finished has to count.
         app(ActivityService::class)->resolvePending($attacker);
+        app(ActivityService::class)->resolvePending($defender);
 
         $this->assertCanFight($attacker, $defender);
 
@@ -178,7 +180,10 @@ class CombatService
 
         $locked = [];
         foreach ($ids as $id) {
-            $locked[$id] = Character::query()->lockForUpdate()->findOrFail($id);
+            // A fighter whose account was deleted since the caller read them is
+            // a refusal, not a 404: the component only catches GameActionException.
+            $locked[$id] = Character::query()->lockForUpdate()->find($id)
+                ?? throw new GameActionException('That target is no longer there.');
         }
 
         return [$locked[$attacker->id], $locked[$defender->id]];

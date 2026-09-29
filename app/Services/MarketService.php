@@ -77,13 +77,14 @@ class MarketService
     public function equip(Character $character, Item $item): void
     {
         app(ActivityService::class)->resolvePending($character);
-        self::assertNotBusy($character->refresh());
 
         DB::transaction(function () use ($character, $item) {
             // Lock the character row before reading, so a whole slot swap
             // serializes against a concurrent one. Without it two swaps in the
-            // same slot can interleave and leave the slot empty.
-            Character::whereKey($character->id)->lockForUpdate()->firstOrFail();
+            // same slot can interleave and leave the slot empty. The busy check
+            // runs on the locked row, like buy(): checked before the lock, a
+            // session started from another tab could land in between.
+            self::assertNotBusy(Character::whereKey($character->id)->lockForUpdate()->firstOrFail());
 
             $owned = CharacterItem::where('character_id', $character->id)->where('item_id', $item->id)->first();
             if (! $owned) {
@@ -107,14 +108,24 @@ class MarketService
     }
 
     /**
-     * Unequip an owned item.
+     * Unequip an owned item. Same lock-then-check shape as equip(); ownership
+     * is re-validated too, because $item comes from untrusted client input and
+     * the caller flashes its name.
      */
     public function unequip(Character $character, Item $item): void
     {
         app(ActivityService::class)->resolvePending($character);
-        self::assertNotBusy($character->refresh());
 
-        CharacterItem::where('character_id', $character->id)->where('item_id', $item->id)
-            ->update(['equipped' => false]);
+        DB::transaction(function () use ($character, $item) {
+            self::assertNotBusy(Character::whereKey($character->id)->lockForUpdate()->firstOrFail());
+
+            $owned = CharacterItem::where('character_id', $character->id)->where('item_id', $item->id);
+
+            if (! $owned->exists()) {
+                throw new GameActionException('You do not own this item.');
+            }
+
+            $owned->update(['equipped' => false]);
+        });
     }
 }

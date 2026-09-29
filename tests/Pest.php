@@ -14,9 +14,13 @@ use Tests\TestCase;
 |
 */
 
+// Exploits/ and Simulation/ are deliberately NOT listed in phpunit.xml, so
+// `php artisan test` never runs them; run them by path. Exploits/ holds proofs
+// of findings that need an ADR before they can be fixed (they fail today by
+// design); Simulation/ holds balance measurements, not assertions.
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Exploits', 'Simulation');
 
 /*
 |--------------------------------------------------------------------------
