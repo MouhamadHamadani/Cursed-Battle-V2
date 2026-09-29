@@ -48,6 +48,8 @@ max 10 rounds, then resolve by remaining health if no KO
 
 MVP is instant-resolve: this must be a single synchronous, bounded loop inside one service call — never a `while(true)` with real-time timers.
 
+**Gold from combat is minted, not stolen** (ADR-001 addendum, 2026-09-04): the winner gets `GOLD_REWARD_BASE` + loser.level × `GOLD_REWARD_PER_LEVEL`, halved by the same `FARM_GAP` gate as XP, and the loser's gold is never touched. A win-streak multiplier is deferred (needs a persisted `win_streak` and a balance decision).
+
 `CombatService::resolve(Character $attacker, Character $defender): CombatResult` is the only entry point. The defender is not client input — the Battle component reads it from `characters.opponent_id` (see `OpponentService`), replacing the old list-of-all-opponents view. It must check `hospitalized_until` on both characters before running anything else and reject the attack if either is still hospitalized.
 
 ## Regen
@@ -59,6 +61,9 @@ Old repo: github.com/MouhamadHamadani/Cursed-Battle (unreachable/private as of t
 - `battle_histories` schema shape (stats-snapshot + events JSON + a `read` flag) — informed the `combat_logs` design above.
 - If a `cursed battle weapons.xlsx` still exists from the old prototype, it's a fast path to seed `items` — ask before assuming it's available.
 - Do NOT port: the live `while(true)`-with-real-time-timers battle loop, combat logic embedded directly in a Livewire component, Jetstream `current_team_id`/teams leftovers, the old `MainController` monolith.
+
+## Agents
+Specialist agents live in `.claude/agents/`. Any change to game rules, tunables, or schema shape goes through an ADR (Proposed, then owner-accepted) before implementation. Tunables belong to the owner: agents recommend values, they do not change constants.
 
 ## Build order
 0. Bootstrap — Laravel 12 + Livewire 3 install, `app/Services` structure, placeholder theme

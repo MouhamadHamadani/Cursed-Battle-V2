@@ -4,6 +4,8 @@ Status: APPROVED-PENDING. Executor: /do, one impl subagent + one verify subagent
 
 **Design authority:** `.claude/adr/ADR-001-combat-hospital-leveling.md` — every mechanic, formula, and tunable comes from the ADR. This plan is the build sequence; the ADR is the spec. Read the ADR first.
 
+> **Superseded detail (2026-09-04):** this plan was executed as written, but its **gold** steps are no longer what ships. `GOLD_STEAL_PCT` (0.10) and the winner/loser transfer described below were retired — the winner is now paid a minted, level-scaled reward (`GOLD_REWARD_BASE` 20 + `loser.level` × `GOLD_REWARD_PER_LEVEL` 5, halved by the same `FARM_GAP` gate as XP) and the loser balance is never touched. See the ADR-001 addendum. Everything else here still matches the code; this file is left as a dated record.
+
 Builds on: ed37b86 → 6261870 (Phases 0–5 done). 49 tests green, clean tree. Laravel 12.64, Livewire 3.8.2, Breeze, PHP 8.3.14, MySQL/InnoDB.
 
 ## Phase 0 — Documentation Discovery (DONE 2026-07-24; sources: php.net/manual, laravel.com/docs/12.x/{eloquent,queries,mocking}, livewire.laravel.com/docs/3.x/{properties,computed-properties,components}, carbon.nesbot.com)

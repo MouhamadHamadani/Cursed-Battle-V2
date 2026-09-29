@@ -22,7 +22,7 @@ Add ONLY high-value tests for genuine gaps. Do not pad with trivial-accessor tes
 1. **Turn order** — higher effective agility acts first: construct a fight where the higher-agility fighter lands the KO before the slower one swings (assert the first event's `actor` is the faster fighter); and the reverse (slower-but-stronger still wins overall). Also the tie → attacker-first branch.
 2. **A dodge actually occurs** — seed an `Mt19937` and give the defender high agility (e.g. 100 → 50% dodge, or 150 → 75% cap) so the log contains at least one `dodged:true, damage:0` event; assert dodge events exist and deal 0 damage. (All current combat tests use agility 0 = never dodge — the dodge branch is only unit-tested via the pure `effectiveDodgeChance`, never exercised inside a real fight.)
 3. **FARM_GAP anti-farm XP halving** — a high-level attacker (e.g. level 20) beats a low-level loser (level 1), `winner.level > loser.level + 5` → assert `xp_change` is the halved value `floor((50 + 1*10)/2)`. (Currently untested; the halving branch never fires in existing fixtures.)
-4. **Gold steal when loser has 0 gold** — `floor(0 * 0.10) = 0` → assert no transfer, no error, both golds unchanged (no negative gold, no divide/edge issue).
+4. ~~**Gold steal when loser has 0 gold**~~ — **void as of 2026-09-04:** gold is minted, not stolen, so the loser balance is never read and the zero-gold edge no longer exists. Covered instead by the two minting tests in `CombatServiceTest` (level-scaled reward, loser balance untouched).
 5. **Attacker wins by 10-round tiebreak (not KO)** — both survive 10 rounds, attacker higher HP → attacker wins AND loser (defender) still hospitalized + gold moved (proves non-KO wins still apply consequences; current tiebreak test only covers defender-wins).
 
 **Economy edge cases:**
@@ -45,7 +45,7 @@ Add ONLY high-value tests for genuine gaps. Do not pad with trivial-accessor tes
    - Stack (L12 + LW3 + Alpine + MySQL) + the architecture principle (all game logic in `app/Services/` = the "brain"; Livewire renders).
    - Local setup: PHP 8.3, MySQL (the **InnoDB-forced** note — WAMP defaults MyISAM), `.env` (DB, `QUEUE/SESSION/CACHE=database`), `composer install`, `php artisan migrate --seed`, `npm install && npm run build`, `php artisan serve`, and **`php artisan schedule:work`** for energy/health regen in dev (without it, no regen).
    - How to play: register → character auto-created → Work (energy→gold, +xp trickle) → Train (energy→stat) → Market (buy/equip) → Battle (attack → round-by-round; win = gold+xp, lose = hospitalized) → Leveling (xp thresholds, heal on level-up).
-   - Game rules quick-ref: dodge cap 75%, 10-round bounded combat, 30-min hospital, 10% gold steal, level curve L×100 (point to ADR-001 for the full spec).
+   - Game rules quick-ref: dodge cap 75%, 10-round bounded combat, 30-min hospital, a minted level-scaled win reward (20 + loser.level × 5, never taken from the loser), level curve L×100 (point to ADR-001 for the full spec).
    - Running tests (`php artisan test`); project status (**MVP feature-complete**, Phases 0–8; deploy pending).
    - Keep it honest and concise — no invented features, no badges for CI that doesn't exist.
 

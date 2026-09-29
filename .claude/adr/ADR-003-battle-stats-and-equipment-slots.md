@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-09-01) — decided with the project owner across several sessions and **not pending further sign-off**. The numeric values in §Tunables are adjustable defaults, flagged the same way ADR-001/002 flag theirs.
 **Date:** 2026-09-01
 **Deciders:** Mouhamad (project owner) — the stat split, the slot model and the `type` → `slot` replacement are all decided. This ADR records the reasoning and proposes the numbers.
-**Supersedes:** one line of [ADR-001](ADR-001-combat-hospital-leveling.md) §Forces — "three fixed stat columns — no new 'speed' stat". Nothing else in ADR-001 moves: hospital, leveling, gold-steal and the XP formulas are untouched. ADR-001 carries a dated addendum note pointing here.
+**Supersedes:** one line of [ADR-001](ADR-001-combat-hospital-leveling.md) §Forces — "three fixed stat columns — no new 'speed' stat". Nothing else in ADR-001 moves: hospital, leveling, the gold reward and the XP formulas are untouched. ADR-001 carries a dated addendum note pointing here.
 **Related:** [ADR-002](ADR-002-timed-sessions.md) — the trainable-stat whitelist and `activity_stat` column widen from three names to four; the session model itself is untouched.
 
 ---
@@ -270,7 +270,7 @@ The one consequence worth stating plainly: the seeded **Bone Shield lands in `bo
 | `ARMOR_DELTA_MAX` | **3** | `ItemFactory` | Upper bound for `shield` / `head` / `body`. ≈ a third of the weapon range, so 3 defensive slots ≈ today's 1-slot ceiling (9 vs 10). |
 | `SHIELD_PENALTY_MIN` / `SHIELD_PENALTY_MAX` | **−3 / −1** | `ItemFactory` | The shield's mobility cost, applied to **both** `speed_delta` and `dexterity_delta`. Its `defense_delta` uses `ARMOR_DELTA_MAX` like any other defensive piece. |
 
-Unchanged and explicitly out of scope: `MAX_ROUNDS` (10), `MIN_DAMAGE` (1), `GOLD_STEAL_PCT`, `HOSPITAL_MINUTES`, `XP_BASE` / `XP_PER_LEVEL` / `FARM_GAP`, every `LevelingService` and ADR-002 constant, `ENERGY_COST` (5) and `STAT_GAIN` (1).
+Unchanged and explicitly out of scope: `MAX_ROUNDS` (10), `MIN_DAMAGE` (1), ~~`GOLD_STEAL_PCT`~~ (retired 2026-09-04, replaced by `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL` — see the ADR-001 addendum), `HOSPITAL_MINUTES`, `XP_BASE` / `XP_PER_LEVEL` / `FARM_GAP`, every `LevelingService` and ADR-002 constant, `ENERGY_COST` (5) and `STAT_GAIN` (1).
 
 ## Action Items
 

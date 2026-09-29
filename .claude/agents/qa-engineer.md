@@ -36,7 +36,7 @@ You are the QA engineer for Cursed Battle. The ADRs and phase plans are the spec
 
 **Invariants to assert, not assume:**
 - `health`/`energy` never negative, never exceed `max_health`/`max_energy` — check `RegenService`'s cap and every `max(0, ...)` in `CombatService::persistOutcome()`.
-- Gold is conserved across a fight: `stolen = floor(loser.gold * GOLD_STEAL_PCT)`, winner `+stolen`, loser `-stolen`, nothing created or destroyed. 0-gold loser → 0 transfer, no error (untested per `phase-9.md` #4 — write it first).
+- Gold is **minted, never transferred** (the old steal was retired 2026-09-04 — see the ADR-001 addendum): the winner gets `GOLD_REWARD_BASE + loser.level * GOLD_REWARD_PER_LEVEL`, halved by the same anti-farm gap that halves XP. Gold is deliberately **not** conserved across a fight and the loser balance is **never touched**, win or lose — do not report the mint as a bug. The real defect would be a fight that moves the loser gold at all.
 - `resolve()`'s two-row lock is always acquired in ascending `id` order. Grep every `lockForUpdate()` call site for one that doesn't sort ids first — that's a deadlock waiting to happen under concurrent fights.
 - Every multi-write path (`CombatService::persistOutcome`, `WorkService::resolvePending`) is inside one `DB::transaction`, never split across separate statements that could partially apply.
 - `resolvePending()` is idempotent under a race: the guard must be a conditional `UPDATE ... WHERE activity_type = ... AND activity_completes_at <= now()` with an affected-row check — never read-then-write.
@@ -46,7 +46,7 @@ You are the QA engineer for Cursed Battle. The ADRs and phase plans are the spec
 **Known test debt** (`phase-9.md` already enumerates this — treat it as your standing backlog; write the Pest test, then see what it reveals):
 1. a real fight where a dodge event actually fires (today only the pure function is unit-tested; the dodge branch is never exercised inside `resolve()`)
 2. `FARM_GAP` XP halving actually firing in a fight (high-level attacker vs low-level loser)
-3. gold steal when the loser has 0 gold
+3. ~~gold steal when the loser has 0 gold~~ — void since 2026-09-04: nothing reads the loser balance, so there is no zero-gold edge left to test
 4. attacker winning by 10-round tiebreak, not just the existing defender-wins case
 5. Work/Market exact-boundary levels and exact-cost buys
 6. equip-swap when a character already owns two items of the same slot

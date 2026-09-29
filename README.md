@@ -100,7 +100,7 @@ For the full combat spec (damage formula, turn order, effective-stat aggregation
 
 ## Testing
 
-Run the full test suite (133 Pest tests, focused on service-layer logic and economy edges):
+Run the full test suite (200+ Pest test cases across `tests/Feature`, focused on service-layer logic and economy edges):
 ```bash
 php artisan test
 ```
@@ -109,7 +109,7 @@ Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-f
 
 ## Project status
 
-**MVP feature-complete** (Phases 0–8):
+**MVP feature-complete** (Phases 0–9, plus the additions below):
 - ✓ Auth + character creation
 - ✓ Energy/health scheduler regen
 - ✓ Work (gold economy)
@@ -120,12 +120,20 @@ Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-f
 - ✓ Leveling (XP thresholds, pool scaling)
 - ✓ Timed Train/Work sessions with the full busy lock (ADR-002)
 - ✓ SPA navigation (`wire:navigate`) + persistent status bar
+- ✓ Faction selection (required, permanent, filters the market)
+- ✓ Opponent search: one revealed mark at a time, escalating re-roll price (`OpponentService`)
+- ✓ Four battle stats and four equipment slots (ADR-003)
+- ✓ Minted, level-scaled win reward instead of gold-steal (ADR-001 addendum, 2026-09-04)
+- ✓ Hardening: mass-assignment protection tests, throttle on the Livewire update endpoint
+- ✓ V1 dark-leather design pass across Home, Work, Train, Market, Hospital and Battle
 
 **Not yet built** (deliberately deferred per project scope):
 - Quests, tournaments, clans
 - Live/real-time combat (current model is instant-resolve only)
 - Class system, localization, monetization
 - Pay-to-heal, energy cost per attack
+
+**Not yet decided / deferred:** a win-streak reward multiplier, NPC opponents for low-population play, faction display names, MENA theming.
 
 **Deployment** pending. A production runbook lives in `docs/DEPLOY.md` (for reference; not yet executed).
 
@@ -134,6 +142,9 @@ Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-f
 - **CLAUDE.md** — project identity, stack lock, architecture principle, MVP scope
 - `.claude/adr/ADR-001-*` — combat formula, hospital, leveling spec + tunables
 - `.claude/adr/ADR-002-*` — timed Train/Work sessions: duration formula, storage shape, lazy resolution, the full lock
+- `.claude/adr/ADR-003-*` — four battle stats, four equipment slots, miss roll, item rebalance
+- ADR-001 also carries dated addenda (2026-09-01 stat split, 2026-09-04 minted gold reward)
+- `.claude/agents/` — specialist agents (QA, security, database, design, devops and others)
 - `.claude/plans/` — phase-by-phase build notes (Phases 0–9)
 
 ## Tech docs
