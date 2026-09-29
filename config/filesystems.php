@@ -33,7 +33,10 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Off: the app never issues a signed URL, and `true` registers GET and
+            // PUT /storage/{path} routes that would let a leaked APP_KEY write files
+            // (security review S-15). Turn on only if a feature needs temporaryUrl().
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

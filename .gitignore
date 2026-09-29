@@ -3,6 +3,11 @@
 .env
 .env.backup
 .env.production
+.env.*
+!.env.example
+*.sql
+*.sql.gz
+*.age
 .phpactor.json
 .phpunit.result.cache
 /.fleet

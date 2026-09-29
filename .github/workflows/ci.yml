@@ -1,0 +1,104 @@
+name: CI
+
+# Pint (style) and the Pest suite on every push and pull request.
+#
+# The suite runs against MySQL 8.0, not SQLite, on purpose: phpunit.xml pins
+# in-memory SQLite for local speed, but the production target is MySQL 8 /
+# InnoDB and the services lean on lockForUpdate and MySQL's left-to-right SET
+# evaluation (WorkService::start). The DB_* variables below override
+# phpunit.xml's <env> values, because PHPUnit never overrides a variable that is
+# already set in the environment.
+#
+# tests/Exploits and tests/Simulation are deliberately not in phpunit.xml's
+# suites, so `php artisan test` never runs them: Exploits holds proofs that fail
+# by design until an ADR lands, Simulation holds balance measurements.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pint:
+    name: Pint
+    runs-on: ubuntu-24.04
+    steps:
+      # persist-credentials: false keeps the job token out of .git/config, where the
+      # install scripts composer and npm run for dependencies could read it.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Third-party action: pinned to a full commit SHA (tag in the comment), because a
+      # tag can be moved. Bump both together when updating.
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - run: vendor/bin/pint --test
+
+  tests:
+    name: Pest (MySQL 8.0)
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: cursed_battle_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: cursed_battle_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+
+      # Vite 7 needs Node 20.19+ or 22.12+.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - run: cp .env.example .env
+
+      - run: php artisan key:generate
+
+      # public/build is gitignored, and every test that renders a layout throws
+      # ViteManifestNotFoundException without it.
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: php artisan test

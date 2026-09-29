@@ -42,10 +42,10 @@ class FactionSelect extends Component
     }
 
     /**
-      * Named apart from $preview on purpose: Livewire's $wire proxy resolves a
-      * property before a method, so an action sharing a property's name is
-      * unreachable from the browser (and PHP-level tests never notice).
-      */
+     * Named apart from $preview on purpose: Livewire's $wire proxy resolves a
+     * property before a method, so an action sharing a property's name is
+     * unreachable from the browser (and PHP-level tests never notice).
+     */
     public function previewFaction(string $faction): void
     {
         $this->preview = $faction;

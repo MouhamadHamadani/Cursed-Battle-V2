@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Character;
 use App\Models\CombatLog;
 use Illuminate\Support\Facades\DB;
+use Random\Randomizer;
 
 class CombatService
 {
@@ -57,7 +58,7 @@ class CombatService
      * php.net/manual/en/class.random-randomizer.php,
      * php.net/manual/en/class.random-engine-mt19937.php
      */
-    public function __construct(private \Random\Randomizer $rng = new \Random\Randomizer()) {}
+    public function __construct(private Randomizer $rng = new Randomizer) {}
 
     /**
      * Effective stats = base + Σ(equipped items' *_delta). The ONE

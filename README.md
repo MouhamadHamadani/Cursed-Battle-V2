@@ -108,6 +108,10 @@ Run the full test suite (200+ Pest test cases across `tests/Feature`, focused on
 php artisan test
 ```
 
+The suite runs on in-memory SQLite by default (`phpunit.xml`). To run it against MySQL like production, set the `DB_*` variables in your shell (they override `phpunit.xml`), e.g. `DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=cursed_battle_test DB_USERNAME=root php artisan test` — against a scratch database, never the one you play on. `tests/Exploits/` (proofs of audit findings that need an ADR, failing on purpose) and `tests/Simulation/` are outside the suite; run them by path.
+
+**CI:** `.github/workflows/ci.yml` runs Pint and the Pest suite against MySQL 8.0 (PHP 8.3) on every push and pull request. Its steps were verified locally in a clean checkout, but it has not yet run on GitHub — nothing has been pushed from the hardening pass.
+
 Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-farming), economy boundaries (level gates, exact-gold purchases, item swaps), regen atomicity, and the timed-session lifecycle (duration table, nothing paid before the timer, exactly-once payout under concurrent resolves, snapshot payouts that survive the occupation being retuned or deleted mid-shift, and the busy lock on every surface). See `tests/Feature/` for specifics.
 
 ## Project status
