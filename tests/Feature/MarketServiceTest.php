@@ -84,6 +84,49 @@ test('buying an item below the required level is rejected and nothing changes', 
     expect(CharacterItem::where('character_id', $character->id)->where('item_id', $item->id)->exists())->toBeFalse();
 });
 
+test('a character exactly at the item minimum level, with exactly the cost in gold, can buy it', function () {
+    // Level 8 / cost 600, not the level-1 fixtures above: 1 is the column
+    // default, so a >= that had drifted to > would still pass on those.
+    $character = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 8,
+        'gold' => 600,
+    ]);
+    $item = Item::create([
+        'name' => 'Cursed Blade',
+        'slot' => 'weapon',
+        'strength_delta' => 9,
+        'min_level' => 8,
+        'cost' => 600,
+    ]);
+
+    (new MarketService)->buy($character, $item);
+
+    expect($character->refresh()->gold)->toEqual(0);
+    expect(CharacterItem::where('character_id', $character->id)->where('item_id', $item->id)->exists())->toBeTrue();
+});
+
+test('a character one level below the item minimum is rejected even when it can afford the item', function () {
+    $character = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 7,
+        'gold' => 600,
+    ]);
+    $item = Item::create([
+        'name' => 'Cursed Blade',
+        'slot' => 'weapon',
+        'strength_delta' => 9,
+        'min_level' => 8,
+        'cost' => 600,
+    ]);
+
+    expect(fn () => (new MarketService)->buy($character, $item))
+        ->toThrow(GameActionException::class, 'Your level is too low for this item.');
+
+    expect($character->refresh()->gold)->toEqual(600);
+    expect(CharacterItem::where('character_id', $character->id)->exists())->toBeFalse();
+});
+
 test('buying the same item twice is rejected on the second attempt, leaving exactly one owned row and one gold deduction', function () {
     $character = Character::forceCreate([
         'user_id' => User::factory()->create()->id,

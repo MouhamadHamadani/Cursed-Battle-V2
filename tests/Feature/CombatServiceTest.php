@@ -823,3 +823,232 @@ test('the combat log records the levels the fight was actually fought at, not th
     expect($log->attacker_level)->toBe(1); // the fight was fought at level 1
     expect($log->defender_level)->toBe(1);
 });
+
+// ---------------------------------------------------------------------------
+// Hardening pass: boundaries and invariants the suite only covered at a
+// single point each.
+// ---------------------------------------------------------------------------
+
+test('the anti-farm halving starts strictly past FARM_GAP: a gap of exactly FARM_GAP pays in full', function (int $levelsAbove, bool $halved) {
+    $attacker = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1 + $levelsAbove,
+        'xp' => 0,
+        'gold' => 0,
+        'health' => 100,
+        'strength' => 1000,
+    ]);
+    $defender = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'health' => 100,
+        'dexterity' => 0, // never dodges, so the one-shot KO is certain for any seed
+    ]);
+
+    $result = (new CombatService(new Randomizer(new Mt19937(12345))))->resolve($attacker, $defender);
+
+    $xp = CombatService::XP_BASE + 1 * CombatService::XP_PER_LEVEL;
+    $gold = CombatService::GOLD_REWARD_BASE + 1 * CombatService::GOLD_REWARD_PER_LEVEL;
+
+    expect($result->winner->id)->toBe($attacker->id);
+    expect($result->xpChange)->toBe($halved ? intdiv($xp, 2) : $xp);
+    expect($result->goldChange)->toBe($halved ? intdiv($gold, 2) : $gold);
+    expect($attacker->refresh()->gold)->toBe($result->goldChange); // started at 0
+})->with([
+    'gap of exactly FARM_GAP' => [CombatService::FARM_GAP, false],
+    'gap of FARM_GAP + 1' => [CombatService::FARM_GAP + 1, true],
+]);
+
+test('a fight the attacker loses logs no gold or xp from the attackers side, while the defender is paid', function () {
+    // Same fixture as the higher-speed-defender test above: the defender acts
+    // first and one-shots the attacker.
+    $attacker = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'gold' => 50,
+        'health' => 100,
+        'strength' => 5,
+        'defense' => 5,
+        'speed' => 50,
+        'dexterity' => 0,
+    ]);
+    $defender = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'xp' => 0,
+        'gold' => 0,
+        'health' => 100,
+        'strength' => 1000,
+        'defense' => 5,
+        'speed' => 100,
+    ]);
+
+    $result = (new CombatService(new Randomizer(new Mt19937(12345))))->resolve($attacker, $defender);
+
+    expect($result->winner->id)->toBe($defender->id);
+    expect($result->goldChange)->toBe(0);
+    expect($result->xpChange)->toBe(0);
+
+    $log = CombatLog::sole();
+    expect($log->winner_id)->toBe($defender->id);
+    expect($log->gold_change)->toBe(0);
+    expect($log->xp_change)->toBe(0);
+
+    // The reward is real — it just is not the attacker's to report.
+    expect($attacker->refresh()->gold)->toBe(50);
+    expect($defender->refresh()->gold)->toBe(CombatService::GOLD_REWARD_BASE + 1 * CombatService::GOLD_REWARD_PER_LEVEL);
+    expect($defender->xp)->toBe(CombatService::XP_BASE + 1 * CombatService::XP_PER_LEVEL);
+});
+
+test('across many seeded fights the loser never gains or loses gold and the winner gains exactly the formula reward', function () {
+    // Regression guard for the 2026-09-04 mint. The defect it exists to catch is
+    // a fight that moves the loser's gold at all, or pays a reward that is not
+    // BASE + loser.level * PER_LEVEL (halved past FARM_GAP). The fighters are
+    // drawn from their own seeded stream, apart from each fight's RNG.
+    $draw = new Randomizer(new Mt19937(20260904));
+    $fighter = fn () => Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => $draw->getInt(1, 30),
+        'gold' => $draw->getInt(0, 500),
+        'health' => $draw->getInt(60, 400),
+        'strength' => $draw->getInt(1, 60),
+        'defense' => $draw->getInt(1, 40),
+        'speed' => $draw->getInt(0, 40),
+        'dexterity' => $draw->getInt(0, 60),
+    ]);
+
+    $wins = ['attacker' => 0, 'defender' => 0];
+
+    foreach (range(1, 40) as $seed) {
+        $attacker = $fighter();
+        $defender = $fighter();
+        $before = [
+            $attacker->id => ['gold' => $attacker->gold, 'level' => $attacker->level],
+            $defender->id => ['gold' => $defender->gold, 'level' => $defender->level],
+        ];
+
+        $result = (new CombatService(new Randomizer(new Mt19937($seed))))->resolve($attacker, $defender);
+
+        $winner = $before[$result->winner->id];
+        $loser = $before[$result->loser->id];
+        $wins[$result->winner->id === $attacker->id ? 'attacker' : 'defender']++;
+
+        $reward = CombatService::GOLD_REWARD_BASE + $loser['level'] * CombatService::GOLD_REWARD_PER_LEVEL;
+        if ($winner['level'] > $loser['level'] + CombatService::FARM_GAP) {
+            $reward = intdiv($reward, 2);
+        }
+
+        expect(Character::find($result->loser->id)->gold)->toBe($loser['gold']);
+        expect(Character::find($result->winner->id)->gold)->toBe($winner['gold'] + $reward);
+    }
+
+    // Not vacuous: both sides won some fights, so both persistence paths ran.
+    expect($wins['attacker'])->toBeGreaterThan(0);
+    expect($wins['defender'])->toBeGreaterThan(0);
+});
+
+test('an equal-speed fight draws no miss roll: each swing consumes exactly one dodge roll and one damage roll', function () {
+    // The `miss > 0` guard in resolveTurn() is what keeps every equal-speed RNG
+    // stream byte-identical to the pre-ADR-003 one. A phantom miss draw would
+    // leave $rng a step ahead of a mirror that replays only the documented rolls.
+    $attacker = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'health' => 100,
+        'strength' => 1000,
+        'speed' => 5,
+        'dexterity' => 0,
+    ]);
+    $defender = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'health' => 100,
+        'strength' => 5,
+        'speed' => 5,
+        'dexterity' => 0,
+    ]);
+    $rng = new Randomizer(new Mt19937(4242));
+    $mirror = new Randomizer(new Mt19937(4242));
+
+    $result = (new CombatService($rng))->resolve($attacker, $defender);
+
+    expect($result->events)->toHaveCount(1); // the attacker acts first on a tie and one-shots
+
+    $mirror->getInt(1, 100);  // dodge roll
+    $mirror->getInt(-1, 1);   // damage variance, level 1
+
+    foreach (range(1, 8) as $_) {
+        expect($rng->getInt(1, 100))->toBe($mirror->getInt(1, 100));
+    }
+});
+
+test('miss is drawn before dodge and a missed swing draws nothing more, replayed against a mirror stream', function () {
+    // Same fixture as the miss-before-dodge test above: the attacker is 200
+    // slower (MISS_CAP miss) against a maxed dodge. The mirror replays the
+    // ADR-003 draw order — miss, then dodge only if the swing connected, then
+    // damage only if it was not dodged — and every event must agree with it.
+    $attacker = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'health' => 200,
+        'strength' => 30,
+        'defense' => 5,
+        'speed' => 0,
+        'dexterity' => 0,
+    ]);
+    $defender = Character::forceCreate([
+        'user_id' => User::factory()->create()->id,
+        'level' => 1,
+        'health' => 1000,
+        'strength' => 5,
+        'defense' => 5,
+        'speed' => 200,
+        'dexterity' => 200,
+    ]);
+    $rng = new Randomizer(new Mt19937(12345));
+    $mirror = new Randomizer(new Mt19937(12345));
+
+    $result = (new CombatService($rng))->resolve($attacker, $defender);
+
+    $missed = 0;
+    $dodged = 0;
+
+    foreach ($result->events as $event) {
+        $attackerSwing = $event['actor'] === 'attacker';
+
+        // Only the slower fighter can miss; the faster one has a 0% chance, so
+        // no roll is drawn for its swings at all.
+        if ($attackerSwing) {
+            $wasMiss = $mirror->getInt(1, 100) <= CombatService::MISS_CAP;
+            expect($event['missed'])->toBe($wasMiss);
+
+            if ($wasMiss) {
+                $missed++;
+
+                continue; // a miss ends the swing: no dodge roll, no damage roll
+            }
+        } else {
+            expect($event['missed'])->toBeFalse();
+        }
+
+        $wasDodge = $mirror->getInt(1, 100) <= ($attackerSwing ? CombatService::DODGE_CAP : 0);
+        expect($event['dodged'])->toBe($wasDodge);
+
+        if ($wasDodge) {
+            $dodged++;
+
+            continue;
+        }
+
+        $mirror->getInt(-1, 1); // damage variance, level 1
+    }
+
+    // Not vacuous: the fight really contained a miss and a dodge.
+    expect($missed)->toBeGreaterThan(0);
+    expect($dodged)->toBeGreaterThan(0);
+
+    // And it consumed exactly the stream the mirror did — nothing extra drawn.
+    foreach (range(1, 8) as $_) {
+        expect($rng->getInt(1, 100))->toBe($mirror->getInt(1, 100));
+    }
+});
