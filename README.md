@@ -45,7 +45,7 @@ Text-based, browser-first persistent multiplayer RPG (PBBG). Solo passion/portfo
    ```bash
    php artisan migrate --seed
    ```
-   Seeds 4 occupations (work jobs) and 6 items (weapons/armor).
+   Seeds 4 occupations (work jobs) and 11 items across the four equipment slots (9 universal, 2 faction-locked).
 
 5. **Install and build frontend:**
    ```bash
@@ -63,18 +63,20 @@ Text-based, browser-first persistent multiplayer RPG (PBBG). Solo passion/portfo
    ```bash
    php artisan schedule:work
    ```
-   Without this, energy and health never regenerate. The regen ticks every 5 minutes.
+   Without this, energy and health never regenerate. The regen ticks every 5 minutes. Production needs the equivalent cron line (see `docs/DEPLOY.md`, "The regen scheduler").
+
+   On the Windows/WAMP dev box, `scripts/win-scheduler.vbs` is a **dev-only helper**: registered as a per-minute Windows Scheduled Task it runs `php artisan schedule:run` with no console window, standing in for `schedule:work`. It hard-codes this machine's project and PHP paths and is not a deployment artifact.
 
 ## How to play
 
-1. **Register** — create a user account. A character is auto-created with default stats (level 1, 100 gold, 100 HP, 10 energy, and 5 in each of strength/defense/speed/dexterity).
+1. **Register** — create a user account, then pick a faction at `/faction`. The pick is permanent and creates your character with default stats (level 1, 100 gold, 100 HP, 10 energy, and 5 in each of strength/defense/speed/dexterity). Your faction decides which faction-locked wares the market sells you.
 2. **Work** — `/work` puts you on a *shift*. Your whole energy bar is spent the moment you clock on, and the gold plus a small XP trickle land when the shift ends (5 minutes at level 1, longer as you rise). The starting job, Grave Digger, pays 2 gold per energy; higher-tier jobs pay more but gate on level. This is the core economy loop.
 3. **Train** — `/train` puts you in the yard for a *drill*. 5 energy is spent up front and the +1 to strength, defense, speed or dexterity lands when the drill finishes (5 minutes at level 1, longer as you rise). Permanent gains; no cap per level.
    - **While a shift or drill is running you are locked out of everything else** — no second session, no attacking, no market. Thou art at thy labours; come back when the work is done. A countdown shows in the status bar and on the Work/Train page.
    - Nothing needs collecting: the result lands on its own the next time a page paints. Walking away just means seeing it later.
    - Being *busy* does not protect you — others can still attack you mid-shift. Only the hospital blocks incoming attacks.
 4. **Market** — `/market` browse and buy gear across four equipment slots — **weapon, shield, head, body** — and equip one item per slot. Click an item's art for the full details popup (all four stat deltas, flavour text, and the action that applies). Gear carries signed stat deltas that sum into your effective stats; a shield trades a little speed and dexterity for defense. Costs gold and has level requirements.
-5. **Battle** — `/battle` attack another character. Fight resolves instantly in up to 10 rounds. Win = a minted gold reward (scaled by the loser's level, not taken from their balance) + XP, lose = hospitalized for 30 minutes.
+5. **Battle** — `/battle` reveals one mark at a time (you cannot pick a target). The first reveal is free; rejecting a mark for another costs 10, then 20, 40… gold, and the price resets when a fight is committed. Attack the revealed mark; the fight resolves instantly in up to 10 rounds. Win = a minted gold reward (scaled by the loser's level, not taken from their balance) + XP, lose = hospitalized for 30 minutes.
 6. **Hospital** — `/hospital` view remaining cooldown. While hospitalized, you can't fight (both attacking and being attacked are blocked). Work and Train stay available, and a shift you were already on runs to completion normally.
 7. **Level up** — accumulate XP via Work trickle and combat wins. Level thresholds are `level × 100` XP. Leveling up heals you fully, restores energy, and raises your max HP/energy caps.
 
@@ -89,7 +91,8 @@ Text-based, browser-first persistent multiplayer RPG (PBBG). Solo passion/portfo
 | Hospital cooldown | 30 minutes (blocks combat both directions only) |
 | Gold reward per win | Minted: `GOLD_REWARD_BASE`(20) + loser.level × `GOLD_REWARD_PER_LEVEL`(5) — never taken from the loser; halved past the anti-farming gap |
 | XP per level-up | Level × 100 XP threshold |
-| Anti-farming | XP halved if winner's level > loser's level + 5 |
+| Anti-farming | XP **and** the gold reward are halved if winner's level > loser's level + 5 (`FARM_GAP`; a gap of exactly 5 is not halved) |
+| Opponent search | First reveal free; each re-roll costs `REROLL_BASE`(10) × 2ⁿ gold (10, 20, 40…), counter resets when a fight commits |
 | Train session | 5 min + 30s per level above 1 (5m at L1 → 29m30s at L50) |
 | Work session | 5 min + 60s per level above 1 (5m at L1 → 54m at L50) |
 | While busy | blocks Train, Work, Battle (as attacker) and Market — **not** being attacked |
