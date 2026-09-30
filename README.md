@@ -17,7 +17,7 @@ Text-based, browser-first persistent multiplayer RPG (PBBG). Solo passion/portfo
 ## Local setup
 
 ### Requirements
-- PHP 8.3 or higher
+- PHP 8.3 or higher (`composer.json` allows `^8.2`, but the dev dependency Pest 4 needs 8.3, and `docs/DEPLOY.md` and CI both target 8.3)
 - Composer
 - Node.js
 - MySQL (via WAMP)
@@ -103,18 +103,20 @@ For the full combat spec (damage formula, turn order, effective-stat aggregation
 
 ## Testing
 
-Run the full test suite (200+ Pest test cases across `tests/Feature`, focused on service-layer logic and economy edges):
+Run the default test suite (230 Pest tests, 1,968 assertions, across `tests/Feature` and `tests/Unit`, focused on service-layer logic and economy edges):
 ```bash
 php artisan test
 ```
 
-The suite runs on in-memory SQLite by default (`phpunit.xml`). To run it against MySQL like production, set the `DB_*` variables in your shell (they override `phpunit.xml`), e.g. `DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=cursed_battle_test DB_USERNAME=root php artisan test` — against a scratch database, never the one you play on. `tests/Exploits/` (proofs of audit findings that need an ADR, failing on purpose) and `tests/Simulation/` are outside the suite; run them by path.
+The suite runs on in-memory SQLite by default (`phpunit.xml`). To run it against MySQL like production, set the `DB_*` variables in your shell (they override `phpunit.xml`), e.g. `DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_DATABASE=cursed_battle_test DB_USERNAME=root php artisan test` — against a scratch database, never the one you play on. It also passed on MySQL 8.0.42/InnoDB during the hardening pass. `tests/Exploits/` (6 proofs of audit findings that need an ADR, failing on purpose) and `tests/Simulation/` (the balance harness) are bound to the Pest base in `tests/Pest.php` but deliberately absent from `phpunit.xml`'s suites, so neither `php artisan test` nor CI runs them; run them by path, e.g. `php artisan test tests/Exploits`. The harness has its own commands in `docs/balance/balance-report-2026-09-29.md` §9.
 
 **CI:** `.github/workflows/ci.yml` runs Pint and the Pest suite against MySQL 8.0 (PHP 8.3) on every push and pull request. Its steps were verified locally in a clean checkout, but it has not yet run on GitHub — nothing has been pushed from the hardening pass.
 
-Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-farming), economy boundaries (level gates, exact-gold purchases, item swaps), regen atomicity, and the timed-session lifecycle (duration table, nothing paid before the timer, exactly-once payout under concurrent resolves, snapshot payouts that survive the occupation being retuned or deleted mid-shift, and the busy lock on every surface). See `tests/Feature/` for specifics.
+Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-farming), economy boundaries (level gates, exact-gold purchases, item swaps), regen atomicity, and the timed-session lifecycle (duration table, nothing paid before the timer, exactly-once payout under concurrent resolves, snapshot payouts that survive the occupation being retuned or deleted mid-shift, and the busy lock on every surface). The exploit audit's four pure defects (F-06 to F-09) and the unused-routes guard each have a regression test (`ExploitDefect*Test`, `ExploitGuardsTest`, `HardeningTest`). See `tests/Feature/` for specifics.
 
 ## Project status
+
+*Last updated 2026-09-30.*
 
 **MVP feature-complete** (Phases 0–9, plus the additions below):
 - ✓ Auth + character creation
@@ -140,7 +142,13 @@ Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-f
 - Class system, localization, monetization
 - Pay-to-heal, energy cost per attack
 
-**Not yet decided / deferred:** a win-streak reward multiplier, NPC opponents for low-population play, faction display names, MENA theming.
+**Not yet decided / deferred:** a win-streak reward multiplier, faction display names, MENA theming. **Proposed, not accepted** (the owner has not answered their forks; none of it is built): a population gate and then NPC opponents for low-population play ([ADR-004](.claude/adr/ADR-004-population-and-opponent-pool.md)), and farming and reward controls — who is paid, a per-victim cap, release protection, `FARM_GAP` ([ADR-005](.claude/adr/ADR-005-farming-and-reward-controls.md)). The win-streak multiplier stays deferred; ADR-005 only records constraints on it.
+
+**Hardening pass (2026-09-29/30)** — verdict, blockers and open decisions are in [`docs/audits/hardening-summary-2026-09-30.md`](docs/audits/hardening-summary-2026-09-30.md):
+- Exploit audit: 0 Critical, 1 High (F-01, alt-ring farming of the minted win reward), 1 Medium (F-04, repeat-victim grief), 8 Low. The four pure defects (F-06 to F-09) are fixed; F-01 and F-04 need an ADR (ADR-005, Proposed).
+- Security review: 0 Critical, 0 High, 3 Medium, 12 Low, 2 Info. Livewire patched to 3.8.10 and the unused `/storage` routes switched off; most of the rest is applied as unexecuted steps in `docs/DEPLOY.md`, and the code-side items (S-02, S-07, S-10 to S-12) wait for an owner decision.
+- Balance report and simulation harness, a CI workflow, and an extended `docs/DEPLOY.md` (backups and restore test, regen-cron verification, hardened nginx, registration gate).
+- **Private, invite-only playtest: conditional go** — only with registration gated, F-01 and F-04 accepted as known risks (or ADR-005 accepted), the `docs/DEPLOY.md` steps executed on a real server, and the regen cron verified to tick. **Open registration: no-go.**
 
 **Deployment** pending. A production runbook lives in `docs/DEPLOY.md` (for reference; not yet executed).
 
@@ -151,7 +159,14 @@ Tests cover combat math (dodge, damage floor, KO vs tiebreak, turn order, anti-f
 - `.claude/adr/ADR-002-*` — timed Train/Work sessions: duration formula, storage shape, lazy resolution, the full lock
 - `.claude/adr/ADR-003-*` — four battle stats, four equipment slots, miss roll, item rebalance
 - ADR-001 also carries dated addenda (2026-09-01 stat split, 2026-09-04 minted gold reward)
-- `.claude/agents/` — specialist agents (QA, security, database, design, devops and others)
+- `.claude/adr/ADR-004-*` — **Proposed** (2026-09-30), awaiting the owner: population gate for the playtest, persisted NPC ladder later
+- `.claude/adr/ADR-005-*` — **Proposed** (2026-09-30), awaiting the owner: attacker-only payout, per-victim cap, release protection, `FARM_GAP`
+- `docs/audits/exploit-audit-2026-09-29.md` — exploit audit: findings F-01 to F-10, each with a proof test, and the playtest go/no-go
+- `docs/audits/security-review-2026-09-29.md` — security review S-01 to S-17, dependency audit, and the nginx/DEPLOY corrections
+- `docs/balance/balance-report-2026-09-29.md` — simulated progression, combat fairness, gold flow and ring loops (data in `docs/balance/data/`, harness in `tests/Simulation/`)
+- `docs/audits/hardening-summary-2026-09-30.md` — the hardening pass in one place: verdict, playtest blockers, decisions for the owner
+- `docs/DEPLOY.md` — production runbook: server, nginx, backups and restore test, regen cron and its verification, registration gate (not yet executed)
+- `.claude/agents/` — specialist agents (QA, security, database, design, devops and others); roster and escalation paths in `.claude/agents/README.md`
 - `.claude/plans/` — phase-by-phase build notes (Phases 0–9)
 
 ## Tech docs

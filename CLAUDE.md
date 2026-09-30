@@ -63,7 +63,9 @@ Old repo: github.com/MouhamadHamadani/Cursed-Battle (unreachable/private as of t
 - Do NOT port: the live `while(true)`-with-real-time-timers battle loop, combat logic embedded directly in a Livewire component, Jetstream `current_team_id`/teams leftovers, the old `MainController` monolith.
 
 ## Agents
-Specialist agents live in `.claude/agents/`. Any change to game rules, tunables, or schema shape goes through an ADR (Proposed, then owner-accepted) before implementation. Tunables belong to the owner: agents recommend values, they do not change constants.
+Specialist agents live in `.claude/agents/` (roster and escalation paths: `.claude/agents/README.md`). Any change to game rules, tunables, or schema shape goes through an ADR (Proposed, then owner-accepted) before implementation. Tunables belong to the owner: agents recommend values, they do not change constants.
+
+**Proposed ADRs awaiting the owner (as of 2026-09-30):** [ADR-004](.claude/adr/ADR-004-population-and-opponent-pool.md) (population gate, NPC opponents) and [ADR-005](.claude/adr/ADR-005-farming-and-reward-controls.md) (who is paid, per-victim cap, release protection, `FARM_GAP`) are **Proposed**; the owner has not answered their forks. Do not implement them, or any change to who is paid, the per-victim cap, release protection, `FARM_GAP`, the population gate or NPC opponents, until the owner marks them Accepted. The data model above deliberately has no `is_npc` or any other column from them.
 
 ## Build order
 0. Bootstrap — Laravel 12 + Livewire 3 install, `app/Services` structure, placeholder theme
