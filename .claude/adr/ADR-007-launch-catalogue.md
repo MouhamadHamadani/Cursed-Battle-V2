@@ -1,6 +1,6 @@
 # ADR-007: Launch Catalogue (80 V1 Items, 25 V1 Occupations)
 
-**Status:** Proposed
+**Status:** Accepted 2026-12-12. The owner replied "Approve ADR-007" at Gate 1, with the proposal summary in front of them. Resolution of the forks: every fork takes option **A** (the recommended option), with fork 6 taken literally as written, i.e. **A: Farmhand / Village Courier stay at 1**, because the approved tables show 1 and the fork was marked optional. Changing fork 6 to B is a two-number edit (both jobs to 2) plus a re-run of the time-to-afford sim; it needs no other change.
 **Date:** 2026-12-12
 **Deciders:** Mouhamad (project owner). This is the one approval at Gate 1 of `.claude/plans/launch-prep.md.md` (decision D4). Names and numbers need approval; flavour text does not.
 **Numbering note:** the launch-prep plan calls this "ADR-005 (catalogue)". ADR-004 and ADR-005 already exist as Proposed ADRs on other topics and are not edited, and the bots ADR is ADR-006. Wherever the plan says "ADR-005 (catalogue)", read ADR-007.
