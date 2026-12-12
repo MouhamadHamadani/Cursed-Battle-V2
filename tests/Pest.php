@@ -52,3 +52,14 @@ function something()
 {
     // ..
 }
+
+/** A valid POST /register body; $extra adds or overrides fields (e.g. invite_code). */
+function registrationPayload(array $extra = []): array
+{
+    return $extra + [
+        'name' => 'Test User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ];
+}

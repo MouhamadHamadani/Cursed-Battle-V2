@@ -30,6 +30,21 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Its own validate(), run first: without the code you learn nothing
+        // about the other fields (e.g. which emails are taken). No code
+        // configured = open registration.
+        $invite = config('game.registration_invite_code');
+
+        if (filled($invite)) {
+            $request->validate([
+                'invite_code' => ['required', function ($attribute, $value, $fail) use ($invite) {
+                    if (! is_string($value) || ! hash_equals($invite, $value)) {
+                        $fail(__('That invite code is not valid.'));
+                    }
+                }],
+            ]);
+        }
+
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],

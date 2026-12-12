@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureEmailVerifiedWhenRequired;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -40,5 +42,10 @@ class AppServiceProvider extends ServiceProvider
         // actually covers it. Do not "tidy" this onto routes/web.php.
         RateLimiter::for('game', fn (Request $request) => Limit::perMinute(120)
             ->by($request->user()?->id ?: $request->ip()));
+
+        // /livewire/update re-runs only an allow-list of the page's route
+        // middleware, and `verified` is not on it — so without this a user
+        // blocked on the page could still drive every component action.
+        Livewire::addPersistentMiddleware(EnsureEmailVerifiedWhenRequired::class);
     }
 }

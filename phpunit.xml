@@ -28,6 +28,9 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- <server>, not <env>: Laravel's dotenv reads $_SERVER first, so only this beats a shell variable or a real .env -->
+        <server name="REGISTRATION_INVITE_CODE" value=""/>
+        <server name="REQUIRE_VERIFIED_EMAIL" value="false"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

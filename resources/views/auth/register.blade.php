@@ -11,6 +11,15 @@
     <form method="POST" action="{{ route('register') }}">
         @csrf
 
+        @if (filled(config('game.registration_invite_code')))
+            <!-- Invite code (closed test: shown only while a code is configured) -->
+            <div class="mb-4">
+                <x-input-label for="invite_code" :value="__('Invite Code')" />
+                <x-text-input icon="fa-key" id="invite_code" class="block mt-1 w-full" type="text" name="invite_code" :value="old('invite_code')" required autocomplete="off" />
+                <x-input-error :messages="$errors->get('invite_code')" class="mt-2" />
+            </div>
+        @endif
+
         <!-- Name -->
         <div>
             <x-input-label for="name" :value="__('Name')" />

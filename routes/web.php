@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureCharacterExists;
+use App\Http\Middleware\EnsureEmailVerifiedWhenRequired;
 use App\Livewire\Battle;
 use App\Livewire\FactionSelect;
 use App\Livewire\Hospital;
@@ -22,10 +23,10 @@ Route::get('/', function (LandingStats $stats) {
 
 // Step two of character creation — reachable with no character, which is
 // exactly the state EnsureCharacterExists bounces everything else out of.
-Route::get('/faction', FactionSelect::class)->middleware(['auth', 'verified'])->name('faction.select');
+Route::get('/faction', FactionSelect::class)->middleware(['auth', EnsureEmailVerifiedWhenRequired::class])->name('faction.select');
 
 // Everything past this point dereferences a character.
-Route::middleware(['auth', 'verified', EnsureCharacterExists::class])->group(function () {
+Route::middleware(['auth', EnsureEmailVerifiedWhenRequired::class, EnsureCharacterExists::class])->group(function () {
     Route::get('/home', function () {
         return view('home');
     })->name('home');
