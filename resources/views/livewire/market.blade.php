@@ -264,6 +264,9 @@
                 <x-label class="block text-xs uppercase tracking-widest text-stone-400 mt-1">
                     <i class="fa-duotone fa-solid {{ $iconOf($detail->slot) }} me-1"></i>{{ $slotLabel($detail->slot) }}
                 </x-label>
+                @if ($faction = $detail->factionName())
+                    <x-label as="span" class="block text-xs uppercase tracking-widest text-yellow-600 mt-1">{{ __(':faction only', ['faction' => $faction]) }}</x-label>
+                @endif
 
                 <x-chain-divider class="my-5" />
 

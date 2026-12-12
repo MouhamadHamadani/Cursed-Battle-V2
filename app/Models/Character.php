@@ -9,30 +9,34 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Character extends Model
 {
     /**
-     * Faction keys are deliberately generic: display names are still TBD and
-     * must be changeable without touching schema or queries. Picked once at
-     * character creation, immutable for MVP.
+     * Faction keys are deliberately generic so display names can change
+     * without touching schema or queries. Picked once at character creation,
+     * immutable for MVP.
      */
     public const FACTIONS = ['faction_1', 'faction_2'];
 
     /**
-     * Placeholder display copy. Final naming is deliberately undecided
-     * (CLAUDE.md) — the generic keys stay in the DB and these two methods are
-     * the only place a faction is worded, so renaming later touches nothing
-     * else. Both the faction-select page and Home read from here.
+     * Display copy lives in config/factions.php. An unknown or empty entry
+     * falls back to the raw key as the name and to '' for the rest.
      */
     public static function factionLabel(string $faction): string
     {
-        return __('Faction :number', ['number' => str_replace('faction_', '', $faction)]);
+        return config("factions.{$faction}.name") ?: $faction;
+    }
+
+    public static function factionTagline(string $faction): string
+    {
+        return config("factions.{$faction}.tagline") ?: '';
     }
 
     public static function factionDescription(string $faction): string
     {
-        return match ($faction) {
-            'faction_1' => __('Placeholder copy: a war-host that answers steel with steel. It marches in the open, and its armourers forge wares no other banner may carry.'),
-            'faction_2' => __('Placeholder copy: a war-host that answers steel with cunning. It marches unseen, and its armourers forge wares no other banner may carry.'),
-            default => '',
-        };
+        return config("factions.{$faction}.blurb") ?: '';
+    }
+
+    public function factionName(): string
+    {
+        return self::factionLabel($this->faction);
     }
 
     /**

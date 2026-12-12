@@ -21,8 +21,10 @@ test('home shows the character faction', function () {
     $response = $this->actingAs($user)->get('/home');
 
     $response->assertStatus(200);
-    $response->assertSee(['Faction', 'Faction 2']);
-    $response->assertSee('answers steel with cunning');
+    $response->assertSee(['Faction', config('factions.faction_2.name')]);
+    $response->assertSee(config('factions.faction_2.tagline'));
+    $response->assertSee(config('factions.faction_2.blurb'));
+    $response->assertDontSee(config('factions.faction_1.name'));
 });
 
 test('home counts only characters in the viewer own faction', function () {
@@ -46,7 +48,8 @@ test('the headcount is hidden when the config flag is off', function () {
         ->assertViewHas('factionCount', null)
         ->assertDontSee('Soldiers under this banner')
         // The rest of the faction panel is unaffected by the toggle.
-        ->assertSee('answers steel with steel');
+        ->assertSee(config('factions.faction_1.name'))
+        ->assertSee(config('factions.faction_1.blurb'));
 });
 
 /*

@@ -68,6 +68,11 @@
         @endif
     </div>
 
+    {{-- Faction lock tag; universal items show nothing. --}}
+    @if ($faction = $item->factionName())
+        <x-label as="span" class="block text-center text-xs uppercase tracking-widest text-yellow-600 mt-1">{{ __(':faction only', ['faction' => $faction]) }}</x-label>
+    @endif
+
     {{-- At most one stat: the largest-magnitude non-zero delta. A shield reads
          "+3 DEF" here and discloses its speed/dexterity cost in the popup. --}}
     @if ($headline)

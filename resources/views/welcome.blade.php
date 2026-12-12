@@ -1,8 +1,7 @@
 {{--
     Public landing page. Generic dark-medieval skin only — warring kingdoms in
-    the abstract. Factions are deliberately unnamed and unshown here: display
-    naming is still undecided (CLAUDE.md), and the pick belongs to character
-    creation, not the pitch.
+    the abstract. Factions are deliberately unshown here: the pick belongs to
+    character creation, not the pitch.
 --}}
 @php
     // Named $coreLoop, not $loop — Blade owns $loop inside @foreach.

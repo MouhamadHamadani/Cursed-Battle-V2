@@ -22,8 +22,10 @@ test('the faction page shows both factions and commits to neither', function () 
 
     Livewire::actingAs($user)
         ->test(FactionSelect::class)
-        ->assertSee('Faction 1')
-        ->assertSee('Faction 2')
+        ->assertSee(config('factions.faction_1.name'))
+        ->assertSee(config('factions.faction_2.name'))
+        ->assertSee(config('factions.faction_1.tagline'))
+        ->assertSee(config('factions.faction_2.tagline'))
         ->call('previewFaction', 'faction_1')
         ->assertSet('showPreview', true)
         ->call('previewFaction', 'faction_2')  // freely switched, still nothing written
@@ -38,8 +40,9 @@ test('previewing shows that faction description', function () {
     Livewire::actingAs($user)
         ->test(FactionSelect::class)
         ->call('previewFaction', 'faction_1')
-        ->assertSee('answers steel with steel')
-        ->assertDontSee('answers steel with cunning');
+        ->assertSee('Confirm joining '.config('factions.faction_1.name'))
+        ->assertSee(config('factions.faction_1.blurb'))
+        ->assertDontSee(config('factions.faction_2.blurb'));
 });
 
 test('the headcount is never shown on the faction page', function () {

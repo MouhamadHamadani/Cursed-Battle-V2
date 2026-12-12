@@ -93,8 +93,8 @@
 
             {{-- Faction crest. Same action and the same modal as the plain bar it
                  replaces — only the silhouette changed. Still deliberately
-                 wordless beyond the placeholder label: naming the factions is
-                 an open decision, not this pass's to make.
+                 wordless beyond the faction name: the tagline and blurb live
+                 in the modal.
 
                  The notch is cut on BOTH layers, an outer gold sheet and an
                  inner panel inset by a single pixel of padding. A border cannot
@@ -108,7 +108,7 @@
                         <i class="fa-duotone fa-solid fa-flag-swallowtail text-yellow-500" aria-hidden="true"></i>
                         <span class="text-start">
                             <x-label class="text-xs uppercase tracking-widest text-yellow-600">{{ __('Faction') }}</x-label>
-                            <x-label class="text-lg">{{ \App\Models\Character::factionLabel($character->faction) }}</x-label>
+                            <x-label class="text-lg">{{ $character->factionName() }}</x-label>
                         </span>
                     </x-dark-wall>
                 </span>
@@ -328,8 +328,10 @@
         <x-dark-modal wire:model.live="showFaction" maxWidth="lg">
             <div class="p-8 text-center">
                 <x-label class="font-uncialAntiqua text-3xl text-yellow-500">
-                    {{ \App\Models\Character::factionLabel($character->faction) }}
+                    {{ $character->factionName() }}
                 </x-label>
+
+                <p class="mt-2 font-sans text-sm text-stone-400">{{ \App\Models\Character::factionTagline($character->faction) }}</p>
 
                 {{-- Paired with the faction preview modal on the creation page:
                      same panel, same rule. --}}

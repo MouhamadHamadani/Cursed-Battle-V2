@@ -22,6 +22,7 @@
                         <x-label class="block text-3xl mt-4 text-yellow-500">
                             {{ \App\Models\Character::factionLabel($faction) }}
                         </x-label>
+                        <p class="mt-2 font-sans text-sm text-stone-300">{{ \App\Models\Character::factionTagline($faction) }}</p>
                         <p class="mt-2 font-sans text-xs text-stone-400">{{ __('Read the banner') }}</p>
                     </x-dark-wall>
                 </button>
@@ -35,6 +36,8 @@
                 <x-label class="font-uncialAntiqua text-3xl text-yellow-500">
                     {{ \App\Models\Character::factionLabel($preview) }}
                 </x-label>
+
+                <p class="mt-2 font-sans text-sm text-stone-400">{{ \App\Models\Character::factionTagline($preview) }}</p>
 
                 <x-chain-divider class="my-5" />
 
