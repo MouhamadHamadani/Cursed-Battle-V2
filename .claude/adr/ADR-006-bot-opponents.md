@@ -1,6 +1,6 @@
 # ADR-006: Passive Bot Opponents for the Launch Test
 
-**Status:** Accepted (owner decision D3 in the launch-prep plan, 2026-12-12) for the decisions in §Decision, which are copied from the plan's Phase 0b as approved. **Not accepted:** the two items under §Open items flagged to owner at Gate 1. They were found after D3 was written and are questions, not decisions. The per-level stat table is a placeholder until the Phase 3 simulation fills it in (§Tunables).
+**Status:** Accepted (owner decision D3 in the launch-prep plan, 2026-12-12) for the decisions in §Decision, which are copied from the plan's Phase 0b as approved. **Open item 1 (level window) was resolved by the owner on 2026-12-12: option A, a ±2 level window** (see §Open item 1, Resolution). **Not accepted:** open item 2 (bot farm), still a question, not a decision. The per-level stat table is a placeholder until the Phase 3 simulation fills it in (§Tunables).
 **Date:** 2026-12-12
 **Deciders:** Mouhamad (project owner). D3 in `.claude/plans/launch-prep.md.md` approves the Phase 0b decisions. The open items are his to answer at Gate 1.
 **Numbering note:** the launch-prep plan calls this "ADR-004 (bots)" and calls the catalogue ADR "ADR-005". Both numbers were already taken by Proposed ADRs on other topics, so this is **ADR-006** and the catalogue ADR is **ADR-007**. Wherever the plan says "ADR-004 (bots)", read ADR-006. Wherever it says "ADR-005 (catalogue)", read ADR-007.
@@ -185,6 +185,8 @@ After the build, the exploit-auditor reviews the bot loop: XP and gold farming, 
 
 **Recommendation: A**, as a **separate owner-approved rule**: a dated addendum to this ADR, or its own ADR if the owner prefers. Suggested starting point: **±2 levels, widening when fewer than 5 marks are eligible**, with N confirmed by the balance-analyst in the same Phase 3 run that sets the stat table. A is the only option under which the approved 60–65% / 75% targets describe what players actually meet. It also caps the farm in open item 2. If the owner prefers B for the closed test, the Phase 3/4 simulation should report the uniform-draw win rates alongside the tuned ones.
 
+**Resolution (owner, 2026-12-12): A.** The owner agreed with the recommendation in chat: opponents are revealed only within **±2 levels** of the seeker, so "a level-1 player must not face a level-12 bot". The owner's words did not mention widening; the recommendation that they agreed to included it, so the rule recorded here is: reveal only marks within ±2 levels; if fewer than about 5 eligible marks fall inside the window, widen it one level at a time until 5 are in reach or the whole pool is covered; "There is no one else to face." only when nobody at all is eligible. This is a game-rule change to `OpponentService::find()` and it applies to every character, not only bots. It supersedes, for the launch test, ADR-004's deferral of "a level band in the reveal" and ADR-005 fork 2's rejection of a level-range restriction (both stay Proposed and unedited). `current()` (a pure read of the stored mark) and the re-roll price are unchanged. The ±2 and the floor of 5 are tunables to be confirmed by the balance-analyst in the same run that sets the stat table (Action Item 2). It is implemented as its own change, "Phase 4a", ahead of the bots, because it needs no bots to be correct.
+
 ### Open item 2: bots are a farm without ADR-005's per-victim cap
 
 **Finding.** Bots never earn (approved, §5). But **players who beat bots are paid in full** by today's formula, and fights cost nothing. ADR-004 itself warns: *"Without the cap, M NPCs give every player F-01 at k = M."* With M ≈ 36 this is an **exposure of the approved design**, stated here rather than worked around.
@@ -295,7 +297,8 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
 
 ## Action Items
 
-1. [ ] **Gate 1:** the owner answers open item 1 (level window: A, B or C) and open item 2 (bot farm: which mitigation, if any). Phase 4 does not start until both are answered. Any ADR-005 fork chosen there is accepted on ADR-005 first.
+1. [ ] **Gate 1:** open item 1 is answered (A, ±2 window, 2026-12-12; build it as Phase 4a). The owner still has to answer open item 2 (bot farm: which mitigation, if any). Building the bots (Phase 4) does not start until item 2 is answered. Any ADR-005 fork chosen there is accepted on ADR-005 first.
+1a. [ ] **Phase 4a, level window in `OpponentService::find()`:** ±2 levels, widen one level at a time below 5 eligible marks, tests for the window, the widening, the empty pool and the unchanged re-roll price; tunables as constants beside `REROLL_BASE`.
 2. [ ] **Phase 3 (after ADR-007 is approved and seeded):** the balance-analyst runs the stat-curve simulation per §Tunables and writes the per-level table into this ADR.
 3. [ ] **Migration:** `characters.is_bot` boolean, default `false`. Add an `is_bot` boolean cast on `Character`, and do not add it to `$fillable`.
 4. [ ] **`BotSeeder`:**
