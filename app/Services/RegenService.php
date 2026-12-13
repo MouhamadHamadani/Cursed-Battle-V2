@@ -72,16 +72,23 @@ class RegenService
     }
 
     /**
-     * Fully heal every bot that is out of hospital (ADR-006 §6).
+     * Fully heal every hurt bot, hospitalized or not (ADR-006 §6, as amended by
+     * the owner on 2026-12-13: "heal in hospital").
      *
      * A second HP rule, for bots only: a human regens through tick(); a bot is
-     * snapped back to max_health on the next 5-minute run. Between a release or
-     * a win and that run a bot fights at partial HP (ADR-006 §8). A hospitalized
-     * bot is left alone until its release passes, so the 30 minute stay still
-     * means something. One set-based UPDATE, no per-row loop.
+     * snapped back to max_health on every 5-minute run. Hospital is deliberately
+     * NOT a condition. The 30 minute stay is a multiple of the 5 minute cadence,
+     * so a bot beaten at any minute used to be released at about 60 HP (six
+     * ticks of +10) and re-hit before the next run, while the tuned win rates
+     * assume full HP. Healing it inside the stay means it leaves hospital full.
+     * hospitalized_until is never touched: a hospitalized bot still cannot be
+     * revealed or attacked, it just comes out at max_health.
      *
-     * Compared against PHP now(), never SQL NOW(), so travel() moves it in
-     * tests. tick() still adds +10 HP to bots as well; harmless.
+     * The one honest limitation left: a bot that WINS as a defender keeps its
+     * chip damage until the next run, at most 5 minutes (ADR-006 §8).
+     *
+     * One set-based UPDATE, no per-row loop, nothing time-based in it. tick()
+     * still adds +10 HP to bots as well; harmless.
      *
      * @return int bots healed
      */
@@ -89,7 +96,6 @@ class RegenService
     {
         return Character::where('is_bot', true)
             ->whereColumn('health', '<', 'max_health')
-            ->where(fn ($query) => $query->whereNull('hospitalized_until')->orWhere('hospitalized_until', '<=', now()))
             ->update(['health' => DB::raw('max_health')]);
     }
 

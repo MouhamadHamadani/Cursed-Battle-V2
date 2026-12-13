@@ -271,7 +271,9 @@ test('a human defender that wins is still paid exactly as before (the guard is b
         ->and($result->xpChange)->toBe(0);
 });
 
-test('a beaten bot sits out its hospital stay, and the restore job brings it back at full health once released', function () {
+// ADR-006 §6 as amended by the owner (2026-12-13, "heal in hospital"): a hospitalized bot is healed
+// by the restore run, so it leaves hospital at full health. The stay itself is untouched.
+test('a beaten bot is healed inside its hospital stay, still cannot be revealed or attacked, and leaves hospital at full health with no restore needed', function () {
     $bot = botRow(['level' => 1, 'health' => 100, 'max_health' => 100, 'dexterity' => 0]);
     $player = humanRow([
         'level' => 1, 'health' => 100, 'max_health' => 100, 'gold' => 100,
@@ -280,62 +282,123 @@ test('a beaten bot sits out its hospital stay, and the restore job brings it bac
 
     botCombat()->resolve($player, $bot);
 
-    // Hospitalized at 0 HP: not a mark, and the restore job leaves it alone.
-    expect(app(RegenService::class)->restoreBots())->toBe(0)
-        ->and($bot->fresh()->health)->toBe(0)
-        ->and(fn () => app(OpponentService::class)->find($player->fresh()))
-        ->toThrow(GameActionException::class, 'There is no one else to face.');
+    $beaten = $bot->fresh();
+    expect($beaten->health)->toBe(0)
+        ->and($beaten->isHospitalized())->toBeTrue();
 
+    // One restore run later: full HP, and the stay is exactly what the loss set.
+    expect(app(RegenService::class)->restoreBots())->toBe(1);
+
+    $healed = $bot->fresh();
+    expect($healed->health)->toBe(100)
+        ->and($healed->hospitalized_until->equalTo($beaten->hospitalized_until))->toBeTrue()
+        ->and($healed->isHospitalized())->toBeTrue()
+        // Healed is not fightable: the reveal skips it and the attack is refused before anything is written.
+        ->and(fn () => app(OpponentService::class)->find($player->fresh()))
+        ->toThrow(GameActionException::class, 'There is no one else to face.')
+        ->and(fn () => botCombat()->resolve($player->fresh(), $healed))
+        ->toThrow(GameActionException::class, 'That target is hospitalized and cannot be attacked.');
+    expect($bot->fresh()->health)->toBe(100)
+        ->and(CombatLog::count())->toBe(1); // only the original fight
+
+    // Past the 30 minutes, with NO restore run in between: it is a mark again, at full health.
     $this->travel(CombatService::HOSPITAL_MINUTES + 1)->minutes();
 
-    expect(app(RegenService::class)->restoreBots())->toBe(1)
-        ->and($bot->fresh()->health)->toBe(100)
-        ->and(app(OpponentService::class)->find($player->fresh())->id)->toBe($bot->id);
+    $revealed = app(OpponentService::class)->find($player->fresh());
+    expect($revealed->id)->toBe($bot->id)
+        ->and($revealed->health)->toBe($revealed->max_health);
+});
+
+test('a bot beaten at an off-cron minute is full health at the first moment it can be revealed again', function () {
+    // The former failure mode: the 30-minute stay is a multiple of the 5-minute cadence, so a bot beaten
+    // 2 minutes past a mark was released 2 minutes past a mark, about 60 HP (6 ticks x 10), before any restore.
+    $this->travelTo(now()->setTime(10, 2, 0));
+    $bot = botRow(['level' => 1, 'health' => 100, 'max_health' => 100, 'dexterity' => 0]);
+    $player = humanRow([
+        'level' => 1, 'health' => 100, 'max_health' => 100, 'gold' => 100,
+        'strength' => 10000, 'speed' => 1000, 'dexterity' => 0,
+    ]);
+
+    botCombat()->resolve($player, $bot);
+    $releasedAt = $bot->fresh()->hospitalized_until;
+
+    // Both cron jobs on every 5-minute mark, minute by minute, until the bot is revealable.
+    $regen = app(RegenService::class);
+    while (now()->lt($releasedAt)) {
+        expect(fn () => app(OpponentService::class)->find($player->fresh()))->toThrow(GameActionException::class);
+
+        $this->travel(1)->minutes();
+        if (now()->minute % 5 === 0) {
+            $regen->tick();
+            $regen->restoreBots();
+        }
+    }
+
+    expect(now()->minute % 5)->toBe(2); // released off a cron mark, not on one
+    $revealed = app(OpponentService::class)->find($player->fresh());
+    expect($revealed->id)->toBe($bot->id)
+        ->and($revealed->health)->toBe($revealed->max_health);
 });
 
 // ---------------------------------------------------------------------------
 // game:restore-bots (ADR-006 §6)
 // ---------------------------------------------------------------------------
 
-test('restoring heals only bots that are out of hospital and hurt, in a single UPDATE', function () {
+test('restoring heals every hurt bot in or out of hospital, in a single UPDATE, and writes nothing else', function () {
     $hurt = botRow(['health' => 10, 'max_health' => 100]);
     $released = botRow(['health' => 30, 'max_health' => 100, 'hospitalized_until' => now()->subMinute()]);
     $hospitalized = botRow(['health' => 0, 'max_health' => 100, 'hospitalized_until' => now()->addMinutes(10)]);
     $full = botRow(['health' => 100, 'max_health' => 100]);
+    $fullHospitalized = botRow(['health' => 100, 'max_health' => 100, 'hospitalized_until' => now()->addMinutes(10)]);
     $human = humanRow(['health' => 10, 'max_health' => 100]);
     $hospitalizedHuman = humanRow(['health' => 0, 'max_health' => 100, 'hospitalized_until' => now()->addMinutes(10)]);
+
+    $untouchedBefore = collect([$full, $fullHospitalized, $human, $hospitalizedHuman])
+        ->map(fn (Character $c) => $c->fresh()->getAttributes())->all();
+    $untilBefore = collect([$hurt, $released, $hospitalized])->map(fn (Character $c) => $c->fresh()->hospitalized_until)->all();
+
+    // Time moves (the stays still have 9 minutes to run), so any stray write to a row would show in its updated_at.
+    $this->travel(1)->minute();
 
     DB::enableQueryLog();
     $healed = app(RegenService::class)->restoreBots();
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    expect($healed)->toBe(2)
+    expect($healed)->toBe(3)
         ->and($queries)->toHaveCount(1)
-        ->and(strtolower($queries[0]['query']))->toStartWith('update')->not->toContain('now(')
+        ->and(strtolower($queries[0]['query']))->toStartWith('update')->not->toContain('now(')->not->toContain('hospitalized_until')
         ->and($hurt->fresh()->health)->toBe(100)
         ->and($released->fresh()->health)->toBe(100)
-        ->and($hospitalized->fresh()->health)->toBe(0)
-        ->and($full->fresh()->health)->toBe(100)
-        ->and($human->fresh()->health)->toBe(10)
-        ->and($hospitalizedHuman->fresh()->health)->toBe(0);
+        ->and($hospitalized->fresh()->health)->toBe(100)
+        ->and($hospitalized->fresh()->isHospitalized())->toBeTrue();
+
+    // The stay itself is never changed, healed or not.
+    expect(collect([$hurt, $released, $hospitalized])->map(fn (Character $c) => $c->fresh()->hospitalized_until)->all())
+        ->toEqual($untilBefore);
+
+    // Full-HP bots and every human: not written to at all.
+    expect(collect([$full, $fullHospitalized, $human, $hospitalizedHuman])->map(fn (Character $c) => $c->fresh()->getAttributes())->all())
+        ->toEqual($untouchedBefore);
 });
 
-test('game:restore-bots prints how many bots it healed, and a hospitalized bot is healed once travel passes its release', function () {
+test('game:restore-bots prints how many bots it healed, hospitalized ones included', function () {
     botRow(['health' => 10, 'max_health' => 100]);
     botRow(['health' => 30, 'max_health' => 100, 'hospitalized_until' => now()->subMinute()]);
     $hospitalized = botRow(['health' => 0, 'max_health' => 100, 'hospitalized_until' => now()->addMinutes(10)]);
     humanRow(['health' => 10, 'max_health' => 100]);
 
-    $this->artisan('game:restore-bots')->expectsOutputToContain('Restored 2 bots.')->assertSuccessful();
-    expect($hospitalized->fresh()->health)->toBe(0);
+    $this->artisan('game:restore-bots')->expectsOutputToContain('Restored 3 bots.')->assertSuccessful();
+    expect($hospitalized->fresh()->health)->toBe(100)
+        ->and($hospitalized->fresh()->isHospitalized())->toBeTrue();
 
-    $this->travel(11)->minutes();
+    // Nothing left to heal, however long the hospital stay still has to run.
+    $this->artisan('game:restore-bots')->expectsOutputToContain('Restored 0 bots.')->assertSuccessful();
 
+    // A bot that took chip damage as a defender is the next run's work: exactly one.
+    $hospitalized->forceFill(['health' => 40])->save();
     $this->artisan('game:restore-bots')->expectsOutputToContain('Restored 1 bot.')->assertSuccessful();
     expect($hospitalized->fresh()->health)->toBe(100);
-
-    $this->artisan('game:restore-bots')->expectsOutputToContain('Restored 0 bots.')->assertSuccessful();
 });
 
 test('game:restore-bots is scheduled every five minutes and cannot overlap itself, with a lock that expires in 10 minutes', function () {

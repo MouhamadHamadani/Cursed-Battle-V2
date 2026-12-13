@@ -1,6 +1,6 @@
 # ADR-006: Passive Bot Opponents for the Launch Test
 
-**Status:** Accepted (owner decision D3 in the launch-prep plan, 2026-12-12) for the decisions in §Decision, which are copied from the plan's Phase 0b as approved. **Open item 1 (level window) was resolved by the owner on 2026-12-12: option A, a ±2 level window** (see §Open item 1, Resolution). **Open item 2 (bot farm) was resolved by the owner on 2026-12-13: accept it for the closed test, no mitigation adopted** (see §Open item 2, Resolution). The per-level stat table is a placeholder until the Phase 3 simulation fills it in (§Tunables).
+**Status:** Accepted (owner decision D3 in the launch-prep plan, 2026-12-12) for the decisions in §Decision, which are copied from the plan's Phase 0b as approved. **Open item 1 (level window) was resolved by the owner on 2026-12-12: option A, a ±2 level window** (see §Open item 1, Resolution). **Open item 2 (bot farm) was resolved by the owner on 2026-12-13: accept it for the closed test, no mitigation adopted** (see §Open item 2, Resolution). The per-level stat table was derived by simulation and the owner confirmed the "evasive" variant on 2026-12-13 (§Tunables, §Results). The owner also amended §6 the same day: bots are healed in hospital, and re-confirmed the bot-farm acceptance knowing the exploit audit's findings (§Exploit audit).
 **Date:** 2026-12-12
 **Deciders:** Mouhamad (project owner). D3 in `.claude/plans/launch-prep.md.md` approves the Phase 0b decisions. The open items are his to answer at Gate 1.
 **Numbering note:** the launch-prep plan calls this "ADR-004 (bots)" and calls the catalogue ADR "ADR-005". Both numbers were already taken by Proposed ADRs on other topics, so this is **ADR-006** and the catalogue ADR is **ADR-007**. Wherever the plan says "ADR-004 (bots)", read ADR-006. Wherever it says "ADR-005 (catalogue)", read ADR-007.
@@ -106,7 +106,7 @@ Bots are **passive**. They never attack, work, train or buy, and no code path ma
   - the reference player beats a same-level bot **60–65%** of the time;
   - it beats a bot one level lower about **75%** of the time.
 - **Raw stats only.** Bots hold no `character_items`.
-- The table depends on the catalogue, so it is **finalised after Phase 3** and written into §Tunables. Until then it is a placeholder. No numbers are proposed here.
+- The table depends on the catalogue, so it was **finalised after Phase 3** and written into §Tunables (the evasive table, confirmed by the owner 2026-12-13). No numbers are proposed in this section.
 
 ### 5. Rewards policy
 
@@ -146,6 +146,7 @@ if ($payWinner) {
   - The UPDATE lives in a service method (for example `RegenService::restoreBots()`), and the command only calls it (logic stays in services).
   - It compares against PHP `now()`, never SQL `NOW()`, so `travel()` works in tests: `is_bot = true AND (hospitalized_until IS NULL OR hospitalized_until <= ?)` and `health < max_health`.
   - `RegenService::tick()` still applies +10 HP to bots as well. That is harmless.
+- **Amendment (owner, 2026-12-13): heal in hospital.** The restore heals every hurt bot to `max_health` **whether or not it is hospitalized**. The `hospitalized_until` condition above is dropped, and with it the PHP `now()` comparison: the UPDATE is `is_bot = true AND health < max_health`. Reason, from the exploit audit (finding B-02): the 30-minute stay is an exact multiple of the 5-minute cadence, so a bot beaten at any minute off the cron mark is released at about 60 HP (6 regen ticks of +10) and is re-revealed before the next run. Against the placeholder curve that was a near-certain win on every lap. Hospital itself is untouched: a hospitalized bot still cannot be revealed or attacked, it just leaves hospital at full HP. The one limitation left is a bot that **wins** as defender: it keeps its chip damage until the next run (at most 5 minutes plus cron lateness), which §8 already covers.
 
 ### 7. UI
 
@@ -295,7 +296,7 @@ Method:
 - Search per level for the stat line that hits 60–65% (same level) and about 75% (one level lower), and report the seeds, n per cell and the Wilson intervals.
 - If open item 1 is answered with a window, also report win rates under that window. If not, report them under the uniform draw.
 
-Results of the 2026-12-13 run (see the Results addendum below). This is the **recommended "evasive" table**. It is the only raw-stat line found that meets both targets. Its look is an **owner choice** that is still open: 6–41 HP on the battle card, 75% dodge, every fight a KO. The "natural" alternative (bots that look like players; misses the one-lower target) is in the addendum. Formula: strength = round(35 + 1.45(L−1)), defense 0, speed = round(6 + 0.36(L−1)), dexterity 150; max_health solved per level for 62.5% against the same-level reference.
+Results of the 2026-12-13 run (see the Results addendum below). This is the **"evasive" table, confirmed by the owner on 2026-12-13**. It is the only raw-stat line found that meets both targets. Its look is the accepted trade-off: 6–41 HP on the battle card, 75% dodge, every fight a KO. The "natural" alternative (bots that look like players; misses the one-lower target) is in the addendum and was not chosen. Formula: strength = round(35 + 1.45(L−1)), defense 0, speed = round(6 + 0.36(L−1)), dexterity 150; max_health solved per level for 62.5% against the same-level reference.
 
 | Level | strength | defense | speed | dexterity | max_health |
 |---|---|---|---|---|---|
@@ -318,18 +319,18 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
 
 1. [x] **Gate 1:** open item 1 answered (A, ±2 window, 2026-12-12; built as Phase 4a). Open item 2 answered (accept for the closed test, no mitigation, 2026-12-13). Phase 4 may build the bots.
 1a. [x] **Phase 4a, level window in `OpponentService::find()`:** ±2 levels, widen one level at a time below 5 eligible marks, tests for the window, the widening, the empty pool and the unchanged re-roll price; tunables as constants beside `REROLL_BASE`. Built in commit `fe8aa05` (`LEVEL_WINDOW = 2`, `MIN_ELIGIBLE_MARKS = 5`, both still awaiting balance-analyst confirmation under Action Item 2).
-2. [ ] **Phase 3 (after ADR-007 is approved and seeded):** the balance-analyst runs the stat-curve simulation per §Tunables and writes the per-level table into this ADR. *2026-12-13: run done and the recommended table written into §Tunables (Results addendum). Not ticked: the owner has to pick evasive (recommended) or natural before the table is final.*
-3. [ ] **Migration:** `characters.is_bot` boolean, default `false`. Add an `is_bot` boolean cast on `Character`, and do not add it to `$fillable`.
-4. [ ] **`BotSeeder`:**
+2. [x] **Phase 3 (after ADR-007 is approved and seeded):** the balance-analyst runs the stat-curve simulation per §Tunables and writes the per-level table into this ADR. *2026-12-13: run done; the owner confirmed the evasive table the same day. `LEVEL_WINDOW = 2` and `MIN_ELIGIBLE_MARKS = 5` are kept (recommendation in the Results addendum).*
+3. [x] **Migration:** `characters.is_bot` boolean, default `false`. Add an `is_bot` boolean cast on `Character`, and do not add it to `$fillable`.
+4. [x] **`BotSeeder`:**
    - idempotent, keyed on a stable bot identifier (suggested: the bot's `.invalid` email);
    - creates one `users` row per bot, with `name` from the naming rule, an email on `.invalid`, and the password set to a random 64-character string through the hashed cast (do not regenerate it on re-seed);
    - creates the character with `forceCreate()` or explicit assignment: `is_bot = true`, the faction alternating, level, stats and HP from the final table;
    - **never deletes** (the `combat_logs` cascade).
-5. [ ] **Restore:** a service method (one UPDATE: bots, not hospitalized against PHP `now()`, `health < max_health`, set to `max_health`); an artisan command `game:restore-bots` that calls it; `Schedule::command('game:restore-bots')->everyFiveMinutes()->withoutOverlapping()` in `routes/console.php`.
-6. [ ] **`CombatService` guard** per §Decision 5: the reward blocks are skipped when `$winner->is_bot`; `$goldReward` / `$xp` default to 0; `$levelResult` falls back to `['leveled_up' => false]`; hospitalization and both saves always run.
-7. [ ] **UI:** "Mercenary" tag on the bot opponent card (`battle.blade.php:130-133`). Presentational only.
-8. [ ] **Exclusions:** bots are left out of `LandingStats::counts()` `players` (users whose character is a bot) and `characters`, and out of the `Home` faction headcount (`Home.php:50-51`). `battles` keeps counting every fight. If ADR-004 Part A is ever built, `musterCount()` excludes bots too.
-9. [ ] **Tests** (seeded `Mt19937`, `travel()` for time, one eligible mark for reveals):
+5. [x] **Restore:** a service method (one UPDATE: bots with `health < max_health`, set to `max_health`, hospitalized or not per the 2026-12-13 amendment to §6); an artisan command `game:restore-bots` that calls it; `Schedule::command('game:restore-bots')->everyFiveMinutes()->withoutOverlapping(10)` in `routes/console.php` (the overlap lock expires after 10 minutes instead of the 1440 default, so a killed run cannot stop healing for a day).
+6. [x] **`CombatService` guard** per §Decision 5: the reward blocks are skipped when `$winner->is_bot`; `$goldReward` / `$xp` default to 0; `$levelResult` falls back to `['leveled_up' => false]`; hospitalization and both saves always run.
+7. [x] **UI:** "Mercenary" tag on the bot opponent card (`battle.blade.php:130-133`). Presentational only.
+8. [x] **Exclusions:** bots are left out of `LandingStats::counts()` `players` (users whose character is a bot) and `characters`, and out of the `Home` faction headcount (`Home.php:50-51`). `battles` keeps counting every fight. If ADR-004 Part A is ever built, `musterCount()` excludes bots too.
+9. [x] **Tests** (seeded `Mt19937`, `travel()` for time, one eligible mark for reveals):
    - bots appear as opponents (`find()` reveals a bot);
    - a player can fight and beat a bot;
    - **a bot never gains XP or gold on a win**: its gold, xp and level are unchanged, the loser is still hospitalized, both rows are saved, and `leveledUp` is false;
@@ -340,8 +341,8 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
    - every bot email ends in `.invalid`;
    - the Mercenary tag renders for bots and not for humans;
    - landing and Home counts exclude bots.
-10. [ ] **Phase 4 sim re-run:** the balance-analyst re-runs the curve against the seeded catalogue and records the results in this ADR (a dated "Results" addendum). *2026-12-13: run against the real `ItemSeeder` catalogue and recorded below. Tick it together with item 2 once the owner picks a table.*
-11. [ ] **Exploit-auditor pass** on the bot loop: farming rates (open item 2, measured rather than closed form), the `FARM_GAP` interaction, the re-roll sink, hospital timing and the post-release window before the next restore. Fix only clear bugs; flag the rest.
+10. [x] **Phase 4 sim re-run:** the balance-analyst re-runs the curve against the seeded catalogue and records the results in this ADR (a dated "Results" addendum). *2026-12-13: run against the real `ItemSeeder` catalogue and recorded below.*
+11. [x] **Exploit-auditor pass** on the bot loop: farming rates (open item 2, measured rather than closed form), the `FARM_GAP` interaction, the re-roll sink, hospital timing and the post-release window before the next restore. Fix only clear bugs; flag the rest. *2026-12-13: see the Exploit audit addendum below. No bug in the bot code; the released-at-60-HP finding (B-02) and the 24-hour overlap lock (B-03) were fixed on the owner's decision.*
 12. [ ] **When bots ship,** add a dated addendum to ADR-001: bot characters exist, never act, never earn, and are fully healed every 5 minutes while out of hospital. ADR-001's decision text is not edited.
 13. [ ] **Docs:**
     - CLAUDE.md: `is_bot` in the data model; the Regen section names `game:restore-bots` as the approved second scheduled job; the "Proposed ADRs" paragraph notes that ADR-006 covers bots while ADR-004/005 stay Proposed.
@@ -384,4 +385,21 @@ Balance-analyst run. Report: `docs/balance/bot-curve-2026-12-13.md`. Data: `docs
 - **L1 problem:** the window opens upward only at L1, so expected win per reveal is 22.6% (natural) or 46.1% (evasive). With the three L1 bots in hospital it is 0.0% or 33.9%.
 - **Recommendation:** keep 2 and 5 with the evasive table. With the natural table, the L1–2 upward-only reveal needs a rule decision (for example a narrower upward window, or a "tutorial" L1 row tuned to the fresh character). That is an ADR change, not a tunable.
 
-**Owner decision needed.** Pick the evasive table (recommended: meets both approved targets and holds for a band of players, but looks unlike players) or the natural table (looks like players, but misses the one-lower target by 18–25 points and holds only for near-reference players). Action Items 2 and 10 are ticked when that choice is made.
+**Owner decision (2026-12-13): the evasive table.** It meets both approved targets and holds for a band of players, at the cost of looking unlike players. The natural table (looks like players, but misses the one-lower target by 18–25 points and holds only for near-reference players) was not chosen. The table is in `database/seeders/data/bots.php`.
+
+---
+
+## Exploit audit (2026-12-13): the bot loop (Action Item 11)
+
+Exploit-auditor run through the real services, seeded `Mt19937`, one-minute steps. Test file: `tests/Exploits/BotLoopTest.php` (outside the default suite). No clear bug in the bot code was found and `app/` was not edited by the audit. The farm-rate measurements were taken with a placeholder stat table that preceded the final one, so the win-probability figures move with the table; the structural findings below (the window widening, the 72 wins/h ceiling, the pool exhaustion, the races) do not.
+
+| Finding | What it is | Status |
+|---|---|---|
+| **B-01** | **The ±2 window does not bound one strong player.** The window radius counts only bots that are out of hospital, so every bot a farmer hospitalizes drops out of the count and the window widens until it covers the roster. A player who always wins took all 36 bots within the first hour: the server ceiling of 72 bot wins an hour, about 2,230 gold and 4,900 XP an hour over 6 hours (about 1,960 and 4,330 over 24, as FARM_GAP halving bites). Re-hitting each bot as it is released keeps the whole pool in hospital, so other players find no bot to fight. Players above L12 reach the L11–12 bots through the floor of 5, at full pay until L17. | **Owner re-confirmed the acceptance on 2026-12-13** for the invite-only test, knowing this. Revisit open item 2 (and ADR-005 forks 1 and 5, or ADR-004 Part A) before registration opens beyond invited testers. Watch the repeat-pair SQL for one attacker at about 72 fights an hour. |
+| **B-02** | A bot released from hospital was at about 60 HP and could be re-revealed before the next restore, because the 30-minute stay is a multiple of the 5-minute cadence. | **Fixed by the owner's amendment to §6 (heal in hospital).** Regression test in `BotLoopTest.php`. |
+| **B-03** | `withoutOverlapping()` holds its lock for 1440 minutes, so a killed restore run would stop bot healing for a day. | **Fixed:** `withoutOverlapping(10)`. |
+| **B-04** | Registration accepts `*@bots.invalid`. A human who takes a roster email before the first seed makes `BotSeeder` skip that bot (it is create-only and keyed on email). The invite gate and the deploy order (seed before any registration) make it unlikely. | **Flagged, not built.** If the roster grows later, seed it before anyone can register, or reject `.invalid` addresses at registration. |
+
+Checked and found clean: the restore racing a fight (proved on a scratch MySQL: the UPDATE waits on the fight's row locks and re-checks its WHERE afterwards, no lost update, no double payment, no deadlock); the reward guard (it keys on the winner, no path avoids it, and a bot can only become an attacker through code); landing and Home counts; and a bot account cannot be used to log in.
+
+Also recorded by the audit: an honest L6 player earns about 1–2.5× Work's gold and 8–22× its XP from bots. An always-winning player earns about 400× Work's XP. The old five-alt ring (F-01) made 233.8 gold/h and 562.5 XP/h; one strong account now earns about 10× that with no alts. The bound is hospital time (36 bots × 2 wins an hour), not the window.

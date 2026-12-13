@@ -20,7 +20,7 @@ class RestoreBots extends Command
      *
      * @var string
      */
-    protected $description = 'Fully heal every bot that is out of hospital';
+    protected $description = 'Fully heal every hurt bot, in hospital or not';
 
     /**
      * Execute the console command.

@@ -29,11 +29,11 @@ return [
      * bot one level lower about 75%). Glass cannons: strength = round(35 + 1.45(L-1)), defense 0,
      * speed = round(6 + 0.36(L-1)), dexterity 150 (the 75% dodge cap), max_health solved per level.
      *
-     * PENDING OWNER CONFIRMATION. The look is an owner choice that is still open: 6-41 HP on the battle card,
+     * CONFIRMED BY THE OWNER (2026-12-13). The accepted trade-off is the look: 6-41 HP on the battle card,
      * three in four swings dodged, every fight a KO. The alternative "natural" table (bots that look like
      * players, but miss the one-level-lower target by 18-25 points and only hold for players close to the
-     * reference) is in ADR-006 §Results. Swapping tables is a change to this block only, made BEFORE the first
-     * production seed.
+     * reference) is in ADR-006 §Results and was not chosen. Swapping tables is a change to this block only,
+     * made BEFORE the first production seed.
      *
      * BotSeeder never rewrites an existing bot, so any database seeded before the final table lands keeps the
      * stats it was seeded with; reset such a database with migrate:fresh --seed (dev/staging only: deleting
