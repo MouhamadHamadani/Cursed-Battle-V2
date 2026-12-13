@@ -188,3 +188,13 @@ Model `CombatLog`: `$guarded=[]`, `casts()` → `['attacker_stats'=>'array','def
 
 ## RNG note (flagged for the plan, not decided here)
 `rand()` inside CombatService makes fights non-deterministic → hard to unit-test round-by-round. The plan should inject an RNG (a `RandomGenerator` interface or a simple closure/seed passed to `resolve()`), defaulting to real randomness in prod and a seeded/scripted sequence in tests. This is a testability seam, not a game-design decision — resolve it in `/make-plan`, not here.
+
+---
+
+> **Addendum (2026-12-13): bot opponents and the level window.** Appended after [ADR-006](ADR-006-bot-opponents.md) (Accepted) shipped. Nothing above this line was edited; ADR-006 owns the detail, this is the pointer a reader of ADR-001 needs.
+>
+> - **Bot characters exist.** 36 passive opponents (3 per level, levels 1–12), flagged `characters.is_bot`, each with a `users` row that cannot log in. They are **targets only**: no code path makes a bot attack, work, train or buy, so a bot is always the defender.
+> - **They never earn.** When the winner is a bot, `CombatService::persistOutcome()` skips the gold reward and `LevelingService::awardXp()`, so a bot's gold, xp and level never move. The loser is still hospitalized for `HOSPITAL_MINUTES` and both rows are still saved. A **human** defender that wins is still paid, exactly as before. The §Gold (as replaced on 2026-09-04) and §XP rules above are otherwise unchanged, including `FARM_GAP` halving when a human beats a bot.
+> - **They are fully healed every 5 minutes, including while hospitalized.** The scheduled command `game:restore-bots` (a second scheduled job beside the regen tick; owner decision 2026-12-13, amending ADR-006 §6) sets `health = max_health` for every bot below max, hospitalized or not. It never touches `hospitalized_until`: a hospitalized bot still cannot be revealed or attacked, it just leaves hospital at full HP. This is a second HP rule for bots only; humans keep the persistent HP pool of fork 1.
+> - **Everything else applies to bots unchanged:** effective stats, miss and dodge, damage, the 10-round cap, lock ordering, the 30-minute stay, and every §Tunables value.
+> - **The ±2 level window now bounds the reveal** (ADR-006 open item 1, owner-approved 2026-12-12; `OpponentService::LEVEL_WINDOW = 2`, `MIN_ELIGIBLE_MARKS = 5`): `find()` reveals only marks within two levels of the seeker and widens one level at a time while fewer than five eligible marks are in reach. This limits **who can be revealed**, for every character and not only bots. It is the first concrete step of the "level-range attack restrictions" item in "Revisit post-MVP" above. ADR-001's formulas are unchanged, and `resolve()` itself still has no level check.

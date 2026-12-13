@@ -1,0 +1,200 @@
+# INACTIVE EXAMPLE. Nothing in this file has been run, tested or approved.
+#
+# GitHub only reads files in .github/workflows/ that end in .yml or .yaml, so the
+# ".example" suffix keeps this off. Copy it to .github/workflows/deploy.yml ONLY when
+# the owner approves a first deploy, and read docs/DEPLOY.md first: it is the runbook
+# this script automates (release order, backup, maintenance mode, seeding, rollback).
+#
+# Shape: copied from the owner's other project (appointmentSystem): appleboy/ssh-action
+# pinned at v1.0.3, one SSH step, all values from secrets. Differences, on purpose:
+#   - workflow_dispatch (a human clicks "Run workflow"), not every push to main;
+#   - assets are BUILT IN CI and uploaded, not built on the VPS (see "Assets" below);
+#   - the server is told to fast-forward to the exact commit that was built.
+# The action version tags (ssh-action v1.0.3, scp-action v0.1.7, upload/download-artifact
+# v4) were written from memory and NOT checked against the registry. Before activating,
+# confirm each tag exists and check the input names against each action's README; the
+# repo's ci.yml pins third-party actions to a full commit SHA, which is the better
+# practice here too.
+#
+# ---------------------------------------------------------------------------------
+# REQUIRED SECRETS (Settings > Environments > production > Environment secrets).
+# No real value belongs in this file or anywhere in git.
+#
+#   SSH_HOST              server host name or IP
+#   SSH_USER              the deploy user on the server (not root)
+#   SSH_KEY               a private key used ONLY for this deploy, authorised only for
+#                         that user. Never reuse a personal key.
+#   SSH_PORT              SSH port (22 if unchanged)
+#   SSH_HOST_FINGERPRINT  SHA256 fingerprint of the server's SSH host key. REQUIRED:
+#                         an empty value means no host-key check in these actions (confirm
+#                         in their READMEs), i.e. any server is accepted, which defeats
+#                         the point of a pinned deploy.
+#   DEPLOY_PATH           absolute path of the app on the server (the directory that
+#                         contains `artisan`)
+#
+# The owner's other projects call the first three HETZNER_HOST / HETZNER_USER /
+# HETZNER_SSH_KEY. Rename them here (or the secrets) if you want to reuse those.
+#
+# GITHUB ENVIRONMENT PROTECTION (recommended): create an environment named "production"
+# with (a) required reviewers = you, so a click on "Run workflow" still waits for an
+# approval, (b) "deployment branches" restricted to main, (c) the six secrets above
+# stored as ENVIRONMENT secrets rather than repository secrets, so no other workflow
+# can read them.
+#
+# SERVER PRE-REQUISITES (not set up by this file):
+#   - the checkout in DEPLOY_PATH tracks main, has a clean tree, and can `git fetch`
+#     from origin on its own (a READ-ONLY deploy key on the server, not SSH_KEY);
+#   - `.env` already exists there (never in git) and `key:generate` has been run once;
+#   - /usr/local/bin/cursed-battle-backup exists (docs/DEPLOY.md, Backups);
+#   - the scheduler cron line is installed (docs/DEPLOY.md, The regen scheduler);
+#   - FIRST deploy: do not use this workflow. Follow docs/DEPLOY.md by hand: the first
+#     seed must run before anyone can register, and there is nothing to back up yet.
+#
+# THIS WORKFLOW DOES NOT CHECK THAT CI PASSED. Run it only on a commit whose CI run
+# (Pint, and Pest on MySQL 8.0) is green.
+#
+# ASSETS. public/build is gitignored, so `git pull` never delivers it. The safer of
+# the two documented options is used here: build in CI (job `build`), upload the
+# result to public/build.new BEFORE maintenance mode starts, and swap it in while the
+# site is down. Nothing on the VPS needs Node, and a failing `npm ci` cannot leave
+# the site stuck in maintenance mode. The alternative (npm ci && npm run build inside
+# the SSH script, after `php artisan down`) needs Node 20.19+/22.12+ on the VPS and
+# keeps the site down for the whole build.
+#
+# FAIL-CLOSED. `set -euo pipefail` plus script_stop: any failing step ends the run
+# and leaves the site in MAINTENANCE MODE on purpose. Do not `php artisan up` over a
+# half-applied release: follow "Rollback" in docs/DEPLOY.md (the commit to return to
+# is printed in the log as PREVIOUS_COMMIT; the data rollback is the dump taken first).
+# ---------------------------------------------------------------------------------
+
+name: Deploy (manual, production)
+
+on:
+  workflow_dispatch:
+
+# One deploy at a time; a second click waits instead of racing the first.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build assets
+    runs-on: ubuntu-24.04
+    # A manual run from any other branch must not ship.
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Vite 7 needs Node 20.19+ or 22.12+ (same as ci.yml).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: public/build
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy to the server
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build
+
+      # Upload next to the live assets, not over them: the swap happens inside the
+      # maintenance window below.
+      - name: Upload assets to public/build.new
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          source: build/*
+          target: ${{ secrets.DEPLOY_PATH }}/public/build.new
+          strip_components: 1
+          rm: true
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          fingerprint: ${{ secrets.SSH_HOST_FINGERPRINT }}
+          command_timeout: 15m
+          script_stop: true
+          script: |
+            set -euo pipefail
+
+            APP_DIR="${{ secrets.DEPLOY_PATH }}"
+            # An empty or wrong DEPLOY_PATH must stop here, not run git in $HOME.
+            test -n "$APP_DIR"
+            cd "$APP_DIR"
+            test -f artisan
+            test -d public/build.new
+
+            echo "PREVIOUS_COMMIT=$(git rev-parse HEAD)"
+
+            # 1. Dump the database BEFORE anything changes (docs/DEPLOY.md, Backups).
+            #    A failure here stops the deploy with the site still up.
+            /usr/local/bin/cursed-battle-backup
+
+            # 2. Maintenance mode. From here a failure leaves the site down on purpose.
+            #    Optional: add --secret="<random-token>" (as a secret) to test the new
+            #    release in a browser before `up`; then drop the `up` at the end and
+            #    run it by hand once the smoke checklist passes.
+            #    NOTE: scheduled tasks (regen tick, restore-bots) do not run while down.
+            php artisan down --retry=60
+
+            # 3. Code. Fast-forward to the exact commit that was built in CI (an
+            #    equivalent of `git pull --ff-only` that cannot pick up a newer commit
+            #    than the assets were built from).
+            git fetch --prune origin
+            git merge --ff-only "${{ github.sha }}"
+            composer install --no-dev --optimize-autoloader --no-interaction
+
+            # 4. Assets built in CI, swapped in now.
+            rm -rf public/build
+            mv public/build.new public/build
+
+            # 5. Database. config:clear so migrate and seed read the current .env, not
+            #    last release's cached config. The seed is idempotent and creates no
+            #    test user outside APP_ENV=local (docs/DEPLOY.md, step 3b).
+            php artisan config:clear
+            php artisan migrate --force
+            php artisan db:seed --force
+
+            # 6. Caches. config:cache freezes .env until the next deploy re-runs it.
+            php artisan config:cache
+            php artisan route:cache
+            php artisan view:cache
+            php artisan event:cache
+
+            # 7. Long-running workers. None run today (nothing queues a job), so this
+            #    is a harmless no-op; it stays so it is not forgotten when one does.
+            php artisan queue:restart
+
+            # 8. Open the doors.
+            php artisan up
+            echo "Deployed ${{ github.sha }}. Now run the post-deploy smoke checklist in docs/DEPLOY.md."

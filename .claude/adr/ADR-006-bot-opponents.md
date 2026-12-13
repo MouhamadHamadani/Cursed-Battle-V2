@@ -343,8 +343,8 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
    - landing and Home counts exclude bots.
 10. [x] **Phase 4 sim re-run:** the balance-analyst re-runs the curve against the seeded catalogue and records the results in this ADR (a dated "Results" addendum). *2026-12-13: run against the real `ItemSeeder` catalogue and recorded below.*
 11. [x] **Exploit-auditor pass** on the bot loop: farming rates (open item 2, measured rather than closed form), the `FARM_GAP` interaction, the re-roll sink, hospital timing and the post-release window before the next restore. Fix only clear bugs; flag the rest. *2026-12-13: see the Exploit audit addendum below. No bug in the bot code; the released-at-60-HP finding (B-02) and the 24-hour overlap lock (B-03) were fixed on the owner's decision.*
-12. [ ] **When bots ship,** add a dated addendum to ADR-001: bot characters exist, never act, never earn, and are fully healed every 5 minutes while out of hospital. ADR-001's decision text is not edited.
-13. [ ] **Docs:**
+12. [x] **When bots ship,** add a dated addendum to ADR-001: bot characters exist, never act, never earn, and are fully healed every 5 minutes, in hospital or not (§6 amendment, 2026-12-13). ADR-001's decision text is not edited. *Done 2026-12-13: addendum appended to ADR-001.*
+13. [x] **Docs** (done 2026-12-13):
     - CLAUDE.md: `is_bot` in the data model; the Regen section names `game:restore-bots` as the approved second scheduled job; the "Proposed ADRs" paragraph notes that ADR-006 covers bots while ADR-004/005 stay Proposed.
     - README quick reference.
     - `docs/DEPLOY.md`: the restore schedule, covered by the same `schedule:run` cron.
