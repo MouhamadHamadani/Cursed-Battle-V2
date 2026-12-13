@@ -295,9 +295,22 @@ Method:
 - Search per level for the stat line that hits 60–65% (same level) and about 75% (one level lower), and report the seeds, n per cell and the Wilson intervals.
 - If open item 1 is answered with a window, also report win rates under that window. If not, report them under the uniform draw.
 
+Results of the 2026-12-13 run (see the Results addendum below). This is the **recommended "evasive" table**. It is the only raw-stat line found that meets both targets. Its look is an **owner choice** that is still open: 6–41 HP on the battle card, 75% dodge, every fight a KO. The "natural" alternative (bots that look like players; misses the one-lower target) is in the addendum. Formula: strength = round(35 + 1.45(L−1)), defense 0, speed = round(6 + 0.36(L−1)), dexterity 150; max_health solved per level for 62.5% against the same-level reference.
+
 | Level | strength | defense | speed | dexterity | max_health |
 |---|---|---|---|---|---|
-| 1–12 | *TBD (sim)* | *TBD (sim)* | *TBD (sim)* | *TBD (sim)* | *TBD (sim); the default assumption is the `LevelingService` curve, 100 + 10(L−1)* |
+| 1 | 35 | 0 | 6 | 150 | 6 |
+| 2 | 36 | 0 | 6 | 150 | 7 |
+| 3 | 38 | 0 | 7 | 150 | 9 |
+| 4 | 39 | 0 | 7 | 150 | 9 |
+| 5 | 41 | 0 | 7 | 150 | 12 |
+| 6 | 42 | 0 | 8 | 150 | 14 |
+| 7 | 44 | 0 | 8 | 150 | 20 |
+| 8 | 45 | 0 | 9 | 150 | 23 |
+| 9 | 47 | 0 | 9 | 150 | 27 |
+| 10 | 48 | 0 | 9 | 150 | 29 |
+| 11 | 50 | 0 | 10 | 150 | 33 |
+| 12 | 51 | 0 | 10 | 150 | 41 |
 
 Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`, `FARM_GAP`, `HOSPITAL_MINUTES`, `MAX_ROUNDS`, the caps), `REROLL_BASE`, and `RegenService`'s tick values and cadence.
 
@@ -305,7 +318,7 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
 
 1. [x] **Gate 1:** open item 1 answered (A, ±2 window, 2026-12-12; built as Phase 4a). Open item 2 answered (accept for the closed test, no mitigation, 2026-12-13). Phase 4 may build the bots.
 1a. [x] **Phase 4a, level window in `OpponentService::find()`:** ±2 levels, widen one level at a time below 5 eligible marks, tests for the window, the widening, the empty pool and the unchanged re-roll price; tunables as constants beside `REROLL_BASE`. Built in commit `fe8aa05` (`LEVEL_WINDOW = 2`, `MIN_ELIGIBLE_MARKS = 5`, both still awaiting balance-analyst confirmation under Action Item 2).
-2. [ ] **Phase 3 (after ADR-007 is approved and seeded):** the balance-analyst runs the stat-curve simulation per §Tunables and writes the per-level table into this ADR.
+2. [ ] **Phase 3 (after ADR-007 is approved and seeded):** the balance-analyst runs the stat-curve simulation per §Tunables and writes the per-level table into this ADR. *2026-12-13: run done and the recommended table written into §Tunables (Results addendum). Not ticked: the owner has to pick evasive (recommended) or natural before the table is final.*
 3. [ ] **Migration:** `characters.is_bot` boolean, default `false`. Add an `is_bot` boolean cast on `Character`, and do not add it to `$fillable`.
 4. [ ] **`BotSeeder`:**
    - idempotent, keyed on a stable bot identifier (suggested: the bot's `.invalid` email);
@@ -327,10 +340,48 @@ Unchanged: every ADR-001, ADR-002 and ADR-003 constant (`GOLD_REWARD_*`, `XP_*`,
    - every bot email ends in `.invalid`;
    - the Mercenary tag renders for bots and not for humans;
    - landing and Home counts exclude bots.
-10. [ ] **Phase 4 sim re-run:** the balance-analyst re-runs the curve against the seeded catalogue and records the results in this ADR (a dated "Results" addendum).
+10. [ ] **Phase 4 sim re-run:** the balance-analyst re-runs the curve against the seeded catalogue and records the results in this ADR (a dated "Results" addendum). *2026-12-13: run against the real `ItemSeeder` catalogue and recorded below. Tick it together with item 2 once the owner picks a table.*
 11. [ ] **Exploit-auditor pass** on the bot loop: farming rates (open item 2, measured rather than closed form), the `FARM_GAP` interaction, the re-roll sink, hospital timing and the post-release window before the next restore. Fix only clear bugs; flag the rest.
 12. [ ] **When bots ship,** add a dated addendum to ADR-001: bot characters exist, never act, never earn, and are fully healed every 5 minutes while out of hospital. ADR-001's decision text is not edited.
 13. [ ] **Docs:**
     - CLAUDE.md: `is_bot` in the data model; the Regen section names `game:restore-bots` as the approved second scheduled job; the "Proposed ADRs" paragraph notes that ADR-006 covers bots while ADR-004/005 stay Proposed.
     - README quick reference.
     - `docs/DEPLOY.md`: the restore schedule, covered by the same `schedule:run` cron.
+
+---
+
+## Results (2026-12-13): stat-curve simulation (Action Items 2 and 10)
+
+Balance-analyst run. Report: `docs/balance/bot-curve-2026-12-13.md`. Data: `docs/balance/data/bot-curve-2026-12-13-*.md`. Code: `tests/Simulation/BotCurveSimTest.php` and `tests/Simulation/BotCurve.php` (outside the default suite). No game constant was changed.
+
+**Method.**
+- **Reference player at level N:** 2(N−1) Train sessions, alternating strength and defense. That is 22 at L12, from a 20-energy-per-level budget split half Train and half Work.
+- **Reference gear:** bought greedily from the real seeded ADR-007 catalogue with 100 starting gold, plus 50L gold of bot wins and 10L gold of Work per level. Primary faction is faction_1; faction_2 differs only at L9–10 and is reported separately.
+- **Bots:** raw stats only, level set directly, attacked at full HP.
+- **Fights:** the real `CombatService::resolve()` with seeded `Mt19937` (seeds 101/202/303), 2,100 fights per cell, Wilson 95% intervals.
+- **Search and sensitivity:** run on the real `simulate()` through reflection. It gives the same winner count per seed as `resolve()` (pinned by test 0).
+- **Reveals:** the real `OpponentService::find()`.
+
+**Finding.**
+- **The two targets conflict for bots that look like players.** Each level makes the reference player stronger: +10 HP, Train, gear, and a wider damage roll. Against a matched, low-variance bot that is worth 30–40 points of win rate, not 12.5.
+- **"Natural" table** (stats tracking the reference, HP within −9..+14 of `100 + 10(L−1)`):
+  - same-level 59.8–66.0%, so in or within 1 point of the band;
+  - one-lower **93–100%**;
+  - N+1 0–18% and N+2 0–1%;
+  - a knife edge: ±25% Train moves same-level to 13–33% or 91–97%.
+- **"Evasive" table** (above; glass cannon at the 75% dodge cap):
+  - same-level 60.5–64.6% at L2–12 (L1 69.9%, HP granularity);
+  - one-lower 66.5–79.6%, mostly 70–77%;
+  - N+1 44–60% and N+2 13–44%;
+  - ±25% Train moves same-level only to 53–72%.
+- Natural alternative, `[str, def, spd, dex, max_health]` for L1–12: 7/5/6/5/98, 9/6/6/5/114, 11/8/7/5/122, 14/9/7/5/127, 16/11/7/5/136, 18/12/8/5/152, 20/14/8/5/174, 22/15/9/5/183, 25/17/9/5/180, 27/18/9/5/190, 29/20/10/5/192, 31/21/10/5/201.
+
+**Newcomer.** A fresh L1 character (5/5/5/5, no gear) wins 0.1% against the natural L1 bot and 29.9% against the evasive one. Both are below the ~40% flag. The Rusty Dagger (50 of the 100 starting gold) lifts it to 65% / 70%. This is flagged to the owner; the target was not moved.
+
+**Window and floor (`LEVEL_WINDOW` = 2, `MIN_ELIGIBLE_MARKS` = 5, not changed).**
+- **Reveal shares:** 1/5 per gap at L3–10; 1/3 at each of 0/+1/+2 for L1; 1/4 at L2 and L11; 1/3 at L12. L13–16 always meet L11–12 bots, with the window widening to ±3..±5 above L13. These are full-pay wins until L17.
+- **Stalls:** the floor never left anyone without marks.
+- **L1 problem:** the window opens upward only at L1, so expected win per reveal is 22.6% (natural) or 46.1% (evasive). With the three L1 bots in hospital it is 0.0% or 33.9%.
+- **Recommendation:** keep 2 and 5 with the evasive table. With the natural table, the L1–2 upward-only reveal needs a rule decision (for example a narrower upward window, or a "tutorial" L1 row tuned to the fresh character). That is an ADR change, not a tunable.
+
+**Owner decision needed.** Pick the evasive table (recommended: meets both approved targets and holds for a band of players, but looks unlike players) or the natural table (looks like players, but misses the one-lower target by 18–25 points and holds only for near-reference players). Action Items 2 and 10 are ticked when that choice is made.
