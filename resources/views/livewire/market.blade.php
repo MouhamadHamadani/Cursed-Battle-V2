@@ -1,10 +1,4 @@
 <div>
-    <x-slot name="header">
-        <x-label as="h1" class="font-uncialAntiqua text-4xl sm:text-6xl text-yellow-500 text-shadow-lg shadow-yellow-600">
-            {{ __('Market') }}
-        </x-label>
-    </x-slot>
-
     @php
         // Read once. The market is part of ADR-002's full lock — MarketService
         // refuses buy, equip and unequip alike while a session runs — so this is
@@ -62,10 +56,29 @@
             'body' => __('Armor'),
             default => ucfirst($slot),
         };
+
+        // Banner art per slot: public/images/market/{trade}-{1|2}.webp. The slot
+        // column is mechanical, the file name is what the shop sells. V1 also drew
+        // a food stall (food-1/-2.webp), but no slot sells food, so it is left
+        // unmapped rather than given a category of its own. A slot with no entry
+        // falls back to the map crop. The variant is the character's id parity —
+        // fixed per player, so a Livewire re-render never swaps the picture.
+        $shopTrade = ['weapon' => 'swords', 'shield' => 'shields', 'head' => 'helmets', 'body' => 'armors'];
+        $shopArt = isset($shopTrade[$this->shopSlot])
+            ? asset('images/market/'.$shopTrade[$this->shopSlot].'-'.(($this->character->id % 2) + 1).'.webp')
+            : null;
     @endphp
 
-    <div class="py-12">
+    <div class="pb-12 pt-6 sm:pt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+
+            {{-- The one banner that re-renders: a stable wire:key lets the morph
+                 patch it in place, so switching tab swaps the picture's src and
+                 title without tearing the strip down. Only the visible shop's
+                 image is ever in the page, so no other category is fetched until
+                 its tab is picked. --}}
+            <x-page-banner wire:key="market-banner" :title="$slotLabel($this->shopSlot)" :subtitle="__('Market')"
+                           :image="$shopArt" position="50% 65%" map-focus="40% 53%" />
 
             <x-flash />
 

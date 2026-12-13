@@ -1,7 +1,8 @@
 <div>
     @if ($character)
-        <div class="py-12">
+        <div class="pb-12 pt-6 sm:pt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <x-page-banner :title="__('Home')" map-focus="13% 21%" />
         <x-iron-scrollwork>
         <x-dark-leather class="border border-yellow-700 p-6">
         {{-- One rhythm for the sheet rather than a per-block mb-*: the gaps were
