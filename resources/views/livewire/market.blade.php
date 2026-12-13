@@ -60,13 +60,11 @@
         // Banner art per slot: public/images/market/{trade}-{1|2}.webp. The slot
         // column is mechanical, the file name is what the shop sells. V1 also drew
         // a food stall (food-1/-2.webp), but no slot sells food, so it is left
-        // unmapped rather than given a category of its own. A slot with no entry
-        // falls back to the map crop. The variant is the character's id parity —
+        // unmapped rather than given a category of its own. The slot is client state
+        // (a public property), so an unknown one shows the swords. The variant is the character's id parity —
         // fixed per player, so a Livewire re-render never swaps the picture.
         $shopTrade = ['weapon' => 'swords', 'shield' => 'shields', 'head' => 'helmets', 'body' => 'armors'];
-        $shopArt = isset($shopTrade[$this->shopSlot])
-            ? asset('images/market/'.$shopTrade[$this->shopSlot].'-'.(($this->character->id % 2) + 1).'.webp')
-            : null;
+        $shopArt = asset('images/market/'.($shopTrade[$this->shopSlot] ?? 'swords').'-'.(($this->character->id % 2) + 1).'.webp');
     @endphp
 
     <div class="pb-12 pt-6 sm:pt-12">
@@ -78,7 +76,7 @@
                  image is ever in the page, so no other category is fetched until
                  its tab is picked. --}}
             <x-page-banner wire:key="market-banner" :title="$slotLabel($this->shopSlot)" :subtitle="__('Market')"
-                           :image="$shopArt" position="50% 65%" map-focus="40% 53%" />
+                           :image="$shopArt" position="50% 65%" />
 
             <x-flash />
 
