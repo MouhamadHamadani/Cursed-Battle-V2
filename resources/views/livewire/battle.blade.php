@@ -1,12 +1,8 @@
 <div>
-    <x-slot name="header">
-        <x-label as="h1" class="font-uncialAntiqua text-4xl sm:text-6xl text-yellow-500 text-shadow-lg shadow-yellow-600">
-            {{ __('Battle') }}
-        </x-label>
-    </x-slot>
-
-    <div class="py-12">
+    <div class="pb-12 pt-6 sm:pt-12">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+
+            <x-page-banner :title="__('Battle')" :image="asset('images/banners/battle.webp')" position="50% 14%" />
 
             @php
                 // The three locks CombatService and OpponentService enforce on
