@@ -335,26 +335,42 @@ class CombatService
 
         $loser->hospitalized_until = now()->addMinutes(self::HOSPITAL_MINUTES);
 
+        // ADR-006 §5: a bot that wins is paid nothing, so bots never level or
+        // drift off their tuned stat line. Bots never attack, so a bot winner is
+        // always the defender, and the log below already reports 0 / 0 for that
+        // side. Narrower than ADR-005 fork 4 on purpose: a HUMAN defender that
+        // wins is still paid. Everything else (hospital, both saves, the search
+        // reset) runs as before, and nothing here draws from the RNG.
+        $payWinner = ! $winner->is_bot;
+
+        $goldReward = 0;
+        $xp = 0;
+        $levelResult = ['leveled_up' => false];
+
         // Same anti-farm gap gates both rewards below: beating an opponent
         // far below your level halves the payout, whether it's gold or xp.
         $isFarmGap = $winner->level > $loser->level + self::FARM_GAP;
 
-        // Minted, not stolen — the loser's gold is never touched by combat.
-        $goldReward = self::GOLD_REWARD_BASE + $loser->level * self::GOLD_REWARD_PER_LEVEL;
-        if ($isFarmGap) {
-            $goldReward = (int) floor($goldReward / 2);
+        if ($payWinner) {
+            // Minted, not stolen — the loser's gold is never touched by combat.
+            $goldReward = self::GOLD_REWARD_BASE + $loser->level * self::GOLD_REWARD_PER_LEVEL;
+            if ($isFarmGap) {
+                $goldReward = (int) floor($goldReward / 2);
+            }
+            $winner->gold += $goldReward;
         }
-        $winner->gold += $goldReward;
 
         $attacker->save();
         $defender->save();
 
-        $xp = self::XP_BASE + $loser->level * self::XP_PER_LEVEL;
-        if ($isFarmGap) {
-            $xp = (int) floor($xp / 2);
-        }
+        if ($payWinner) {
+            $xp = self::XP_BASE + $loser->level * self::XP_PER_LEVEL;
+            if ($isFarmGap) {
+                $xp = (int) floor($xp / 2);
+            }
 
-        $levelResult = app(LevelingService::class)->awardXp($winner, $xp);
+            $levelResult = app(LevelingService::class)->awardXp($winner, $xp);
+        }
 
         $attackerWon = $winnerKey === 'attacker';
         // The loser's own gold never moves, so there's nothing to report when the attacker lost.

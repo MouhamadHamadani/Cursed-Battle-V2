@@ -130,6 +130,11 @@
                             <div class="relative text-center">
                                 <x-icon-roundel size="lg" icon="fa-helmet-battle" :muted="(bool) $cannotFight" />
                                 <x-label @class(['text-2xl mt-3', 'text-stone-400' => (bool) $cannotFight])>{{ $this->opponent->user->name ?? __('Unknown') }}</x-label>
+                                {{-- ADR-006 §7: a bot is a hired sword, not a player. Same tag styling as the
+                                     market's faction-only line, so no new classes. --}}
+                                @if ($this->opponent->is_bot)
+                                    <x-label as="span" @class(['block text-center text-xs uppercase tracking-widest mt-1', 'text-yellow-600' => ! $cannotFight, 'text-stone-400' => (bool) $cannotFight])>{{ __('Mercenary') }}</x-label>
+                                @endif
                             </div>
 
                             <div class="relative mt-4 grid grid-cols-2 gap-4 text-center">

@@ -16,10 +16,15 @@ use Illuminate\Database\Seeder;
  *
  * A seeder added to the `call()` list below must keep the property. What is allowed there:
  *   - reference data (items, occupations) written with `updateOrCreate` keyed on a stable name;
+ *   - the bot opponents (BotSeeder, ADR-006): the one exception to "no users, no characters". They are
+ *     create-only, keyed on a stable `.invalid` email, and an existing bot is never touched, so a repeat
+ *     run writes nothing. Their random password is drawn once, at creation;
  *   - deleting a row only when nothing a player owns depends on it, or when the foreign key
  *     is nullOnDelete and the dependent state is snapshotted (OccupationSeeder's retired jobs);
- *   - never deleting a row players reference (items: character_items.item_id cascades).
- * Not allowed there: users, characters, or anything with a random or time-based value.
+ *   - never deleting a row players reference (items: character_items.item_id cascades; bots:
+ *     combat_logs cascades).
+ * Not allowed there: any other user or character, or anything with a random or time-based value
+ * that is rewritten on a repeat run.
  * Anything for development only goes in the `local` block, never in the list.
  */
 class DatabaseSeeder extends Seeder
@@ -34,6 +39,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             OccupationSeeder::class,
             ItemSeeder::class,
+            BotSeeder::class,
         ]);
 
         // Development only: a ready login for a local install. Never runs in production or

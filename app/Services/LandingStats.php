@@ -22,8 +22,9 @@ class LandingStats
     public function counts(): array
     {
         return Cache::remember('landing.stats', now()->addMinutes(5), fn () => [
-            'players' => User::count(),
-            'characters' => Character::count(),
+            // Bots are not players (ADR-006 §1): left out of both. Battles keep counting every fight.
+            'players' => User::whereDoesntHave('character', fn ($query) => $query->where('is_bot', true))->count(),
+            'characters' => Character::where('is_bot', false)->count(),
             'battles' => CombatLog::count(),
         ]);
     }

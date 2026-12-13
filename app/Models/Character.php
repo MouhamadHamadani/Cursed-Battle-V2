@@ -57,6 +57,8 @@ class Character extends Model
     protected function casts(): array
     {
         return [
+            // Not fillable: only BotSeeder sets it (ADR-006 §1).
+            'is_bot' => 'boolean',
             'hospitalized_until' => 'datetime',
             'activity_completes_at' => 'datetime',
         ];

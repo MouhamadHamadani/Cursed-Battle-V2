@@ -13,7 +13,17 @@ use Illuminate\Support\Facades\DB;
  * Launch-prep Phase 5. `php artisan db:seed --force` is a deploy step: it runs on a LIVE
  * database, every release. These tests run the real command and pin what that means:
  * no dev account outside `local`, no row added or lost on a repeat, and no player row touched.
+ *
+ * The one legitimate set of users the seed writes is the passive bots (ADR-006): users on an
+ * `.invalid` email, each with a bot character. They are create-only, so a repeat leaves them
+ * byte-identical like everything else, and the whole-table fingerprints below cover them.
  */
+
+/** How many bots BotSeeder writes, from its own data file. */
+function seedingBotCount(): int
+{
+    return count((require database_path('seeders/data/bots.php'))['roster']);
+}
 
 /** The deploy command. `--force` because the command refuses to run in production without it. */
 function seedLive(): void
@@ -121,16 +131,20 @@ function seedingLivePlayers(): array
 // What a seed creates
 // ---------------------------------------------------------------------------
 
-test('outside local, db:seed writes the reference data and no user', function (string $environment) {
+test('outside local, db:seed writes the reference data and the bots, and no non-bot user', function (string $environment) {
     $this->app->detectEnvironment(fn () => $environment);
 
     seedLive();
 
     $catalogue = collect(require database_path('seeders/data/items.php'))->pluck('name');
 
-    expect(User::count())->toBe(0)
+    // Every users row is a bot's (an @...invalid address that can never receive mail), and every
+    // character is one of theirs: no dev login, no human.
+    expect(User::count())->toBe(seedingBotCount())
+        ->and(User::pluck('email')->every(fn (string $email) => str_ends_with($email, '.invalid')))->toBeTrue()
         ->and(User::where('email', 'test@example.com')->exists())->toBeFalse()
-        ->and(Character::count())->toBe(0)
+        ->and(Character::count())->toBe(seedingBotCount())
+        ->and(Character::where('is_bot', false)->count())->toBe(0)
         ->and(Item::whereIn('name', $catalogue)->count())->toBe($catalogue->count())
         ->and(Item::whereNotIn('name', $catalogue)->count())->toBeGreaterThan(0) // the frozen starters came too
         ->and(Occupation::count())->toBeGreaterThan(0);
@@ -143,7 +157,8 @@ test('in local, db:seed also writes the dev login, once, however often it runs',
     seedLive(); // the second run used to die on the unique email
 
     expect(User::where('email', 'test@example.com')->count())->toBe(1)
-        ->and(User::count())->toBe(1)
+        ->and(User::where('email', 'not like', '%.invalid')->count())->toBe(1) // the dev login, and no other human
+        ->and(User::count())->toBe(1 + seedingBotCount())
         ->and(Item::count())->toBeGreaterThan(0);
 });
 
@@ -161,9 +176,10 @@ test('seeding a live database again adds, removes and changes no row anywhere', 
     $counts = seedingCounts($tables);
     $before = seedingFingerprint($tables);
 
-    // A fixture that is empty could not fail: the player tables must really hold rows.
-    expect($counts['users'])->toBe(3)
-        ->and($counts['characters'])->toBe(3)
+    // A fixture that is empty could not fail: the player tables must really hold rows. The bots
+    // are among them, so the fingerprints below hold their password hashes and timestamps too.
+    expect($counts['users'])->toBe(3 + seedingBotCount())
+        ->and($counts['characters'])->toBe(3 + seedingBotCount())
         ->and($counts['character_items'])->toBe(3)
         ->and($counts['combat_logs'])->toBe(1);
 

@@ -48,7 +48,7 @@ class Home extends Component
             // Null means "don't show it" — the count is a live query, but
             // whether players see it at all is still an open call (config/game.php).
             'factionCount' => $character && config('game.faction_headcount')
-                ? Character::where('faction', $character->faction)->count()
+                ? Character::where('faction', $character->faction)->where('is_bot', false)->count()
                 : null,
         ]);
     }

@@ -72,6 +72,28 @@ class RegenService
     }
 
     /**
+     * Fully heal every bot that is out of hospital (ADR-006 §6).
+     *
+     * A second HP rule, for bots only: a human regens through tick(); a bot is
+     * snapped back to max_health on the next 5-minute run. Between a release or
+     * a win and that run a bot fights at partial HP (ADR-006 §8). A hospitalized
+     * bot is left alone until its release passes, so the 30 minute stay still
+     * means something. One set-based UPDATE, no per-row loop.
+     *
+     * Compared against PHP now(), never SQL NOW(), so travel() moves it in
+     * tests. tick() still adds +10 HP to bots as well; harmless.
+     *
+     * @return int bots healed
+     */
+    public function restoreBots(): int
+    {
+        return Character::where('is_bot', true)
+            ->whereColumn('health', '<', 'max_health')
+            ->where(fn ($query) => $query->whereNull('hospitalized_until')->orWhere('hospitalized_until', '<=', now()))
+            ->update(['health' => DB::raw('max_health')]);
+    }
+
+    /**
      * When the next tick is expected to have landed.
      *
      * Regen is a global cron tick, not a per-character timer, so this is the
