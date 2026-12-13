@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Character;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,11 +16,31 @@ use Illuminate\Support\Facades\DB;
  * State lives in `characters.opponent_id` / `.opponent_rerolls` rather than in
  * the session or the Livewire component so a refresh, a second tab or a logout
  * cannot be used to dodge the price.
+ *
+ * Marks are drawn from a level window around the seeker (ADR-006 open item 1,
+ * Phase 4a) so a newcomer is not matched against a veteran: find() reveals
+ * only marks within LEVEL_WINDOW levels and widens one level at a time while
+ * fewer than MIN_ELIGIBLE_MARKS eligible marks are in reach.
  */
 class OpponentService
 {
     /** Gold for the first re-roll. Doubles per re-roll already bought: 10, 20, 40, 80... */
     public const REROLL_BASE = 10;
+
+    /**
+     * How many levels either side of the seeker a mark may sit (ADR-006 open
+     * item 1, owner-approved 2026-12-12). Owner tunable, to be confirmed by
+     * the balance-analyst (ADR-006 Action Item 2); the window only ever
+     * widens past this, never narrows.
+     */
+    public const LEVEL_WINDOW = 2;
+
+    /**
+     * The stall floor: below this many eligible marks in reach the window
+     * widens (ADR-006 open item 1). Owner tunable, to be confirmed by the
+     * balance-analyst (ADR-006 Action Item 2).
+     */
+    public const MIN_ELIGIBLE_MARKS = 5;
 
     /**
      * Exponent ceiling for the doubling curve.
@@ -72,6 +93,12 @@ class OpponentService
      * (gold + counter + the reveal itself) so it runs inside a transaction
      * with a row lock on the character, same shape as MarketService::buy().
      *
+     * Only marks within LEVEL_WINDOW levels of the seeker are revealed; the
+     * window widens a level at a time until MIN_ELIGIBLE_MARKS eligible marks
+     * are in reach or it covers the whole pool. "Eligible" is: not the seeker,
+     * not the mark being rejected, not hospitalized. Nobody eligible at any
+     * distance is the only way to get "no one else to face".
+     *
      * @throws GameActionException
      */
     public function find(Character $character): Character
@@ -98,11 +125,17 @@ class OpponentService
                 throw new GameActionException('Not enough gold to seek another.');
             }
 
-            $opponent = Character::with('user')
+            $eligible = Character::query()
                 ->whereKeyNot($fresh->id)
                 // A paid re-roll that hands back the same face is not a re-roll.
                 ->when($rejectedId, fn ($query) => $query->whereKeyNot($rejectedId))
-                ->where(fn ($query) => $query->whereNull('hospitalized_until')->orWhere('hospitalized_until', '<=', now()))
+                ->where(fn ($query) => $query->whereNull('hospitalized_until')->orWhere('hospitalized_until', '<=', now()));
+
+            $radius = $this->windowRadius($eligible, $fresh->level);
+
+            $opponent = $eligible
+                ->whereBetween('level', [max(0, $fresh->level - $radius), $fresh->level + $radius])
+                ->with('user')
                 ->inRandomOrder()
                 ->first();
 
@@ -122,6 +155,40 @@ class OpponentService
 
             return $opponent;
         });
+    }
+
+    /**
+     * The smallest radius >= LEVEL_WINDOW that puts MIN_ELIGIBLE_MARKS of the
+     * eligible marks within that many levels of $level, capped at the farthest
+     * eligible mark (whole pool). One grouped query over the eligible set, so
+     * the cost does not grow with the pool.
+     *
+     * CAST(... AS SIGNED): level is UNSIGNED, and MySQL raises "BIGINT UNSIGNED
+     * value is out of range" when `level - ?` goes negative.
+     *
+     * @param  Builder<Character>  $eligible
+     */
+    private function windowRadius(Builder $eligible, int $level): int
+    {
+        $marksByGap = (clone $eligible)->toBase()
+            ->selectRaw('ABS(CAST(level AS SIGNED) - ?) AS gap, COUNT(*) AS n', [$level])
+            ->groupBy('gap')
+            ->orderBy('gap')
+            ->pluck('n', 'gap');
+
+        $radius = self::LEVEL_WINDOW;
+        $inReach = 0;
+
+        foreach ($marksByGap as $gap => $count) {
+            if ($inReach >= self::MIN_ELIGIBLE_MARKS && $gap > $radius) {
+                break;
+            }
+
+            $inReach += $count;
+            $radius = max($radius, $gap);
+        }
+
+        return $radius;
     }
 
     private function rerollCost(int $rerollsAlreadyBought): int

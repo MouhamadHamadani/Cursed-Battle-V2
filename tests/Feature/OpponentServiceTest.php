@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Services\CombatService;
 use App\Services\GameActionException;
 use App\Services\OpponentService;
+use Illuminate\Support\Arr;
 
 /** A character with sane defaults; pass overrides for whatever the test cares about. */
 function fighter(array $attributes = []): Character
@@ -253,4 +254,193 @@ test('the re-roll price is capped so the arithmetic stays bounded', function () 
     $capped = OpponentService::REROLL_BASE * (2 ** OpponentService::REROLL_EXPONENT_CAP);
 
     expect(opponents()->cost($me))->toEqual($capped);
+});
+
+// ---------------------------------------------------------------------------
+// Level window (ADR-006 open item 1, Phase 4a): reveal only marks within
+// LEVEL_WINDOW levels of the seeker, widening a level at a time while fewer
+// than MIN_ELIGIBLE_MARKS eligible marks are in reach. inRandomOrder() is not
+// seedable, so these assert membership over repeated draws, never "which one".
+// ---------------------------------------------------------------------------
+
+/** $count marks at each given level, keyed by level => their ids. */
+function marksAt(array $countsByLevel, array $attributes = []): array
+{
+    $ids = [];
+
+    foreach ($countsByLevel as $level => $count) {
+        for ($i = 0; $i < $count; $i++) {
+            $ids[$level][] = fighter(['level' => $level] + $attributes)->id;
+        }
+    }
+
+    return $ids;
+}
+
+/** The ids revealed over repeated first (free) searches; each draw starts from a clean slate. */
+function drawnMarks(Character $me, int $draws = 40): array
+{
+    $drawn = [];
+
+    for ($i = 0; $i < $draws; $i++) {
+        Character::whereKey($me->id)->update(['opponent_id' => null, 'opponent_rerolls' => 0]);
+        $drawn[] = opponents()->find($me->fresh())->id;
+    }
+
+    return $drawn;
+}
+
+test('the window reveals only marks within two levels of the seeker', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    $inside = marksAt([3 => 1, 4 => 1, 5 => 1, 6 => 1, 7 => 1]);
+    marksAt([1 => 1, 9 => 1, 20 => 1]);
+
+    expect(OpponentService::LEVEL_WINDOW)->toEqual(2);
+    expect(OpponentService::MIN_ELIGIBLE_MARKS)->toEqual(5);
+
+    expect(array_diff(drawnMarks($me), Arr::flatten($inside)))->toBeEmpty();
+});
+
+test('a level-1 seeker is never shown a level-12 mark while the window is stocked', function () {
+    $me = fighter(['level' => 1, 'gold' => 100]);
+    $far = marksAt([12 => 1]);
+    $near = marksAt([1 => 2, 2 => 2, 3 => 2]);
+
+    $drawn = drawnMarks($me);
+
+    expect(array_intersect($drawn, $far[12]))->toBeEmpty();
+    expect(array_diff($drawn, Arr::flatten($near)))->toBeEmpty();
+});
+
+test('the window widens only as far as it takes to reach five marks', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    $inside = marksAt([4 => 1, 6 => 1]);   // gap 1: two in the window
+    $gapThree = marksAt([8 => 3]);          // radius 3 makes 2 + 3 = 5
+    $gapFive = marksAt([10 => 3]);          // never needed
+
+    $drawn = drawnMarks($me);
+
+    expect(array_diff($drawn, [...Arr::flatten($inside), ...$gapThree[8]]))->toBeEmpty();
+    expect(array_intersect($drawn, $gapFive[10]))->toBeEmpty();
+});
+
+test('the window widens to the whole pool when fewer than five are eligible anywhere', function () {
+    $me = fighter(['level' => 1, 'gold' => 100]);
+    $far = marksAt([30 => 2]);
+
+    expect(array_diff(drawnMarks($me, 10), $far[30]))->toBeEmpty();
+});
+
+test('the window is symmetric: a high-level seeker widens downward', function () {
+    $me = fighter(['level' => 30, 'gold' => 100]);
+    $low = marksAt([1 => 2]);
+
+    expect(array_diff(drawnMarks($me, 10), $low[1]))->toBeEmpty();
+});
+
+test('with nobody eligible at any distance the search fails, and costs nothing', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    marksAt([5 => 3, 20 => 2], ['hospitalized_until' => now()->addMinutes(10)]);
+
+    expect(fn () => opponents()->find($me))
+        ->toThrow(GameActionException::class, 'There is no one else to face.');
+
+    expect($me->fresh()->gold)->toEqual(100);
+    expect($me->fresh()->opponent_id)->toBeNull();
+    expect($me->fresh()->opponent_rerolls)->toEqual(0);
+});
+
+test('a seeker alone in the pool still gets "no one else to face"', function () {
+    $me = fighter(['level' => 7, 'gold' => 100]);
+
+    expect(fn () => opponents()->find($me))
+        ->toThrow(GameActionException::class, 'There is no one else to face.');
+
+    expect($me->fresh()->gold)->toEqual(100);
+    expect($me->fresh()->opponent_id)->toBeNull();
+});
+
+test('hospitalized marks inside the window are neither counted toward the floor nor revealed', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    $hospitalized = marksAt([4 => 2, 5 => 2, 6 => 1], ['hospitalized_until' => now()->addMinutes(10)]);
+    $reachable = marksAt([9 => 1]);   // gap 4, the only eligible mark anywhere
+
+    // Counting the five hospitalized marks would satisfy the floor at radius 2
+    // and leave the window empty; they must not, so the window widens to L9.
+    $drawn = drawnMarks($me, 10);
+
+    expect(array_unique($drawn))->toEqual([$reachable[9][0]]);
+    expect(array_intersect($drawn, Arr::flatten($hospitalized)))->toBeEmpty();
+});
+
+test('a hospital stay that has ended counts the mark as eligible again', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    $back = marksAt([5 => 5], ['hospitalized_until' => now()->addMinutes(10)]);
+    marksAt([12 => 1]);
+
+    $this->travel(11)->minutes();
+
+    expect(array_diff(drawnMarks($me), Arr::flatten($back)))->toBeEmpty();
+});
+
+test('the re-roll price is unchanged by the window: free, then 10, then 20', function () {
+    $me = fighter(['level' => 5, 'gold' => 1000]);
+    marksAt([4 => 2, 5 => 2, 6 => 2]);
+
+    opponents()->find($me);
+    expect($me->fresh()->gold)->toEqual(1000);
+    expect(opponents()->cost($me->fresh()))->toEqual(OpponentService::REROLL_BASE);
+
+    opponents()->find($me->fresh());
+    expect($me->fresh()->gold)->toEqual(1000 - OpponentService::REROLL_BASE);
+    expect(opponents()->cost($me->fresh()))->toEqual(OpponentService::REROLL_BASE * 2);
+
+    opponents()->find($me->fresh());
+    expect($me->fresh()->gold)->toEqual(1000 - OpponentService::REROLL_BASE * 3);
+    expect($me->fresh()->opponent_rerolls)->toEqual(2);
+});
+
+test('a re-roll never returns the rejected mark, even when the window holds only two marks', function () {
+    $me = fighter(['level' => 5, 'gold' => 1000]);
+    $pair = marksAt([5 => 2]);
+    $beyond = marksAt([20 => 1]);
+
+    for ($i = 0; $i < 20; $i++) {
+        Character::whereKey($me->id)->update(['opponent_id' => null, 'opponent_rerolls' => 0]);
+
+        $first = opponents()->find($me->fresh());
+        $second = opponents()->find($me->fresh());
+
+        expect($second->id)->not->toEqual($first->id);
+        expect($second->id)->toBeIn([...$pair[5], ...$beyond[20]]);
+    }
+});
+
+test('a re-roll with only the rejected mark in reach is fruitless, and costs nothing', function () {
+    $me = fighter(['level' => 5, 'gold' => 100]);
+    $only = marksAt([5 => 1]);
+
+    opponents()->find($me);
+
+    expect(fn () => opponents()->find($me->fresh()))
+        ->toThrow(GameActionException::class, 'There is no one else to face.');
+
+    expect($me->fresh()->gold)->toEqual(100);
+    expect($me->fresh()->opponent_id)->toEqual($only[5][0]);
+    expect($me->fresh()->opponent_rerolls)->toEqual(0);
+});
+
+test('current() and cost() still honour a stored mark that has fallen out of the window', function () {
+    $me = fighter(['level' => 1, 'gold' => 100]);
+    $far = marksAt([12 => 1]);
+    $me->forceFill(['opponent_id' => $far[12][0]])->save();
+
+    expect(opponents()->current($me->fresh())->id)->toEqual($far[12][0]);
+    expect(opponents()->cost($me->fresh()))->toEqual(OpponentService::REROLL_BASE);
+
+    // Still unusable the moment they are hospitalized, window or no window.
+    Character::whereKey($far[12][0])->update(['hospitalized_until' => now()->addMinutes(10)]);
+
+    expect(opponents()->current($me->fresh()))->toBeNull();
+    expect(opponents()->cost($me->fresh()))->toEqual(0);
 });
