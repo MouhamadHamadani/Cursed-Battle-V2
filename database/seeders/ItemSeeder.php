@@ -21,6 +21,10 @@ class ItemSeeder extends Seeder
      *
      * Delta budgets follow ADR-003 §5: weapons up to 10, the three defensive
      * slots up to 3 each, and the shield pays for its cover in mobility.
+     *
+     * The inline rows below are the frozen starter tier (T0): names, stats, levels
+     * and prices are tested and never retuned here. The elemental tiers T1-T5 live
+     * in data/items.php.
      */
     public function run(): void
     {
@@ -171,7 +175,11 @@ class ItemSeeder extends Seeder
             ],
         ];
 
-        foreach ($items as $item) {
+        // The 80-item launch catalogue (ADR-007). Rows are never deleted: character_items.item_id
+        // cascades, so removing an item would erase it from every inventory.
+        $catalogue = require __DIR__.'/data/items.php';
+
+        foreach ([...$items, ...$catalogue] as $item) {
             Item::updateOrCreate(
                 ['name' => $item['name']],
                 $item

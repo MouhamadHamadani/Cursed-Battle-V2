@@ -266,13 +266,17 @@ final class LaunchCatalogue
         return $out;
     }
 
-    /** Insert the proposal into the (scratch, in-memory) test DB. Starter items come from the real ItemSeeder. */
+    /**
+     * Put the proposal's numbers into the (scratch, in-memory) test DB. The starters come from the real
+     * ItemSeeder, which now also seeds these 80 rows from database/seeders/data/items.php, so this keys on
+     * name and overwrites only the generator's columns: it never duplicates a row, and description / image
+     * stay whatever the seeder wrote (null on a DB where ItemSeeder did not run).
+     */
     public static function seed(): void
     {
         foreach (self::items() as $it) {
-            Item::create([
-                'name' => $it['name'], 'slot' => $it['slot'], 'faction' => $it['faction'],
-                'description' => null, 'image' => null,
+            Item::updateOrCreate(['name' => $it['name']], [
+                'slot' => $it['slot'], 'faction' => $it['faction'],
                 'min_level' => $it['min_level'], 'cost' => $it['cost'],
                 'strength_delta' => $it['strength_delta'], 'defense_delta' => $it['defense_delta'],
                 'speed_delta' => $it['speed_delta'], 'dexterity_delta' => $it['dexterity_delta'],

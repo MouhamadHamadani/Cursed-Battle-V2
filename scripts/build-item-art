@@ -1,0 +1,344 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * One-off item-art pipeline (launch-prep Phase 3b). NOT part of the request path.
+ *
+ * Usage:
+ *   php -dxdebug.mode=off scripts/build-item-art <v1-images-dir> [--dry-run]
+ *
+ *   <v1-images-dir>  the V1 `public/images` folder, i.e. the one that contains `weapons/`
+ *                    (catalogue `art_file` paths are relative to it). Read-only: nothing is
+ *                    ever written, moved or copied there.
+ *   --dry-run        run every check and encode in memory, but write no image and no manifest.
+ *
+ * Reads   docs/balance/data/launch-catalogue-proposal-2026-12-12.json (items[])
+ * Writes  public/images/items/{slot}/{slug}.webp   512x512 transparent WebP, <= 80 KB each
+ *         scripts/item-art-manifest.json           per-item result + summary (no timestamps)
+ *
+ * Rules (see docs/ITEM-IMAGES.md):
+ *  - body/head/shield: the plain-named V1 file, or its "<Name> 2.png" alternate if the plain
+ *    file fails the corner check (all four 16 px corners must be transparent).
+ *  - weapon: ONLY the Swords_old cutout (never Swords/, those are opaque photos). Accepted if it
+ *    has real alpha, the subject bbox touches at most one canvas edge, and the bbox covers >= 40%
+ *    of the canvas area. Otherwise no image is shipped (items.image stays null -> fallback icon).
+ *  - Items whose chosen source files are byte-identical (md5) are ALL skipped: two different
+ *    items must not share one picture.
+ *  - Quality is binary-searched per file: the highest WebP quality <= 90 that fits in 80 KB.
+ *    If even quality 50 is over budget the file is still written and flagged in the manifest.
+ *
+ * Idempotent: the same inputs give the same bytes on the same GD/libwebp build (a different build
+ * can encode the same pixels to different bytes, so re-running elsewhere may rewrite every file).
+ * Files in the output folder that are not in the manifest are reported, never deleted.
+ */
+
+declare(strict_types=1);
+
+const CATALOGUE = __DIR__.'/../docs/balance/data/launch-catalogue-proposal-2026-12-12.json';
+const OUT_DIR = __DIR__.'/../public/images/items';
+const MANIFEST = __DIR__.'/item-art-manifest.json';
+const SIZE = 512;
+const MAX_BYTES = 80 * 1024;
+const Q_MAX = 90;
+const Q_MIN = 50;
+const SOLID = 25;      // opacity (0-255) above which a pixel counts as "subject"; <= is transparent
+const CORNER = 16;     // px square checked at each source corner
+const SWORD_MIN_FILL = 0.40;
+const SWORD_MAX_EDGES = 1;
+const SLOTS = ['weapon', 'shield', 'head', 'body'];   // the only folders under public/images/items/
+
+ini_set('memory_limit', '1G');
+
+// ---------------------------------------------------------------- helpers
+
+function fail(string $msg): never
+{
+    fwrite(STDERR, $msg."\n");
+    exit(1);
+}
+
+function slug(string $name): string
+{
+    return strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $name), '-'));
+}
+
+/** Exact-case existence: stat() on Windows ignores case, the Linux server will not. */
+function existsExact(string $path): bool
+{
+    static $dirs = [];
+    $dir = dirname($path);
+
+    return is_file($path) && in_array(basename($path), $dirs[$dir] ??= (scandir($dir) ?: []), true);
+}
+
+function loadPng(string $path): ?GdImage
+{
+    $im = @imagecreatefrompng($path);
+    if (! $im) {
+        return null;
+    }
+    imagepalettetotruecolor($im);
+    imagealphablending($im, false);
+    imagesavealpha($im, true);
+
+    return $im;
+}
+
+/** One pass: real-alpha flag, per-corner max opacity, subject bbox, edges touched, fill. */
+function analyse(GdImage $im): array
+{
+    $w = imagesx($im);
+    $h = imagesy($im);
+    $x0 = $w;
+    $y0 = $h;
+    $x1 = $y1 = -1;
+    $alpha = false;
+    $corners = ['top-left' => 0, 'top-right' => 0, 'bottom-left' => 0, 'bottom-right' => 0];
+
+    for ($y = 0; $y < $h; $y++) {
+        $rowSide = $y < CORNER ? 'top' : ($y >= $h - CORNER ? 'bottom' : null);
+        for ($x = 0; $x < $w; $x++) {
+            $op = intdiv((127 - ((imagecolorat($im, $x, $y) >> 24) & 0x7F)) * 255, 127);   // GD: 0 opaque..127 clear
+            if ($op < 255) {
+                $alpha = true;
+            }
+            if ($op > SOLID) {
+                $x0 = min($x0, $x);
+                $x1 = max($x1, $x);
+                $y0 = min($y0, $y);
+                $y1 = max($y1, $y);
+            }
+            if ($rowSide !== null && ($x < CORNER || $x >= $w - CORNER)) {
+                $key = $rowSide.'-'.($x < CORNER ? 'left' : 'right');
+                $corners[$key] = max($corners[$key], $op);
+            }
+        }
+    }
+
+    $bw = max(0, $x1 - $x0 + 1);
+    $bh = max(0, $y1 - $y0 + 1);
+
+    return [
+        'alpha' => $alpha,
+        'corners' => $corners,
+        'empty' => $x1 < 0,
+        'edges' => (int) ($x0 === 0) + (int) ($x1 === $w - 1) + (int) ($y0 === 0) + (int) ($y1 === $h - 1),
+        'fill' => $bw * $bh / ($w * $h),
+    ];
+}
+
+/** Armour / helmet / shield: every corner must be transparent. Returns the rejection reason or null. */
+function rejectCutout(array $a): ?string
+{
+    if ($a['empty']) {
+        return 'image is empty';
+    }
+    $bad = array_keys(array_filter($a['corners'], fn (int $op) => $op > SOLID));
+
+    return $bad ? 'corner check failed, opaque at '.implode(' + ', $bad) : null;
+}
+
+function rejectSword(array $a): ?string
+{
+    if ($a['empty'] || ! $a['alpha']) {
+        return 'no real alpha (fully opaque or empty)';
+    }
+    if ($a['edges'] > SWORD_MAX_EDGES) {
+        return "subject touches {$a['edges']} canvas edges (max ".SWORD_MAX_EDGES.')';
+    }
+    if ($a['fill'] < SWORD_MIN_FILL) {
+        return sprintf('subject fills %.0f%% of canvas (min %.0f%%)', $a['fill'] * 100, SWORD_MIN_FILL * 100);
+    }
+
+    return null;
+}
+
+/** Contain-fit onto a transparent SIZE x SIZE canvas. */
+function render(GdImage $src): GdImage
+{
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $scale = min(SIZE / $w, SIZE / $h);
+    $dw = max(1, (int) round($w * $scale));
+    $dh = max(1, (int) round($h * $scale));
+
+    $c = imagecreatetruecolor(SIZE, SIZE);
+    imagealphablending($c, false);
+    imagesavealpha($c, true);
+    imagefill($c, 0, 0, (int) imagecolorallocatealpha($c, 0, 0, 0, 127));
+    imagecopyresampled($c, $src, intdiv(SIZE - $dw, 2), intdiv(SIZE - $dh, 2), 0, 0, $dw, $dh, $w, $h);
+
+    return $c;
+}
+
+function encode(GdImage $im, int $q): string
+{
+    ob_start();
+    imagewebp($im, null, $q);
+
+    return (string) ob_get_clean();
+}
+
+/** Highest quality in [Q_MIN, Q_MAX] that fits MAX_BYTES; Q_MIN (flagged over budget) if none does. */
+function fit(GdImage $im): array
+{
+    $data = encode($im, Q_MAX);
+    if (strlen($data) <= MAX_BYTES) {
+        return [$data, Q_MAX];
+    }
+    $lo = Q_MIN;
+    $hi = Q_MAX - 1;
+    $best = [encode($im, Q_MIN), Q_MIN];
+    while ($lo <= $hi && strlen($best[0]) <= MAX_BYTES) {
+        $mid = intdiv($lo + $hi, 2);
+        $d = encode($im, $mid);
+        if (strlen($d) <= MAX_BYTES) {
+            $best = [$d, $mid];
+            $lo = $mid + 1;
+        } else {
+            $hi = $mid - 1;
+        }
+    }
+
+    return $best;
+}
+
+// ---------------------------------------------------------------- run
+
+$args = array_slice($argv, 1);
+$dry = in_array('--dry-run', $args, true);
+$args = array_values(array_diff($args, ['--dry-run']));
+$root = rtrim(str_replace('\\', '/', $args[0] ?? ''), '/');
+
+if ($root === '' || ! is_dir($root)) {
+    fail("Usage: php -dxdebug.mode=off scripts/build-item-art <v1-images-dir> [--dry-run]\n"
+        .'  <v1-images-dir> is the V1 public/images folder (contains weapons/). '.($root === '' ? 'Missing argument.' : "Not a directory: $root"));
+}
+if (! extension_loaded('gd') || ! function_exists('imagewebp')) {
+    fail('GD with WebP support is required (imagewebp() not available).');
+}
+
+$items = json_decode((string) file_get_contents(CATALOGUE), true, 512, JSON_THROW_ON_ERROR)['items'];
+
+// Pass 1: choose a source per item (checks only, no encoding).
+$rows = [];
+foreach ($items as $it) {
+    // The slot becomes a folder name in the output path: refuse anything outside the known four.
+    if (! in_array($it['slot'] ?? null, SLOTS, true)) {
+        fail("Unknown slot '".($it['slot'] ?? '')."' for item '".($it['name'] ?? '?')."' (expected one of ".implode(', ', SLOTS).').');
+    }
+
+    $sword = $it['slot'] === 'weapon';
+    $cands = $sword
+        ? array_values(array_filter([$it['art_alt_cutout'] ?? null]))
+        : array_values(array_filter([$it['art_file'] ?? null, isset($it['art_file']) ? preg_replace('/\.png$/i', ' 2.png', $it['art_file']) : null]));
+
+    $row = ['name' => $it['name'], 'slot' => $it['slot'], 'image' => null, 'reason' => 'no art source in catalogue',
+        'bytes' => 0, 'source' => $cands[0] ?? null, 'quality' => null, 'note' => null, '_path' => null, '_md5' => null];
+    $why = [];
+
+    foreach ($cands as $i => $rel) {
+        $path = "$root/$rel";
+        if (! existsExact($path)) {
+            $why[] = "$rel: not found (exact case)";
+
+            continue;
+        }
+        $im = loadPng($path);
+        $bad = $im ? ($sword ? rejectSword(analyse($im)) : rejectCutout(analyse($im))) : 'unreadable PNG';
+        if ($bad === null) {
+            $row['reason'] = 'ok';
+            $row['source'] = $rel;
+            $row['_path'] = $path;
+            $row['_md5'] = md5_file($path);
+            $row['note'] = $i > 0 ? "plain-named file rejected ({$why[0]}); alternate used" : null;
+
+            break;
+        }
+        $why[] = "$rel: $bad";
+    }
+    if ($row['_path'] === null && $why) {
+        $row['reason'] = implode('; ', $why);
+    }
+    $rows[] = $row;
+}
+
+// Byte-identical chosen sources: skip every member of the group.
+$groups = [];
+foreach ($rows as $k => $r) {
+    if ($r['_md5'] !== null) {
+        $groups[$r['_md5']][] = $k;
+    }
+}
+$dupes = [];
+foreach ($groups as $md5 => $ks) {
+    if (count($ks) > 1) {
+        $dupes[] = ['md5' => $md5, 'items' => array_map(fn ($k) => $rows[$k]['slot'].' '.$rows[$k]['name'], $ks)];
+        foreach ($ks as $k) {
+            $rows[$k]['reason'] = 'byte-identical to '.implode(' / ', array_map(fn ($o) => $rows[$o]['name'], array_diff($ks, [$k]))).' (md5 '.$md5.'); two items must not share one picture';
+            $rows[$k]['_path'] = null;
+        }
+    }
+}
+
+// Pass 2: resize + encode what survived.
+$seen = [];
+$overBudget = [];
+foreach ($rows as &$r) {
+    if ($r['_path'] !== null) {
+        $rel = "images/items/{$r['slot']}/".slug($r['name']).'.webp';
+        if (isset($seen[$rel])) {
+            fail("Slug collision: {$r['name']} -> $rel");
+        }
+        $seen[$rel] = true;
+
+        $canvas = render(loadPng($r['_path']));
+        [$data, $q] = fit($canvas);
+        imagedestroy($canvas);
+
+        if (! $dry) {
+            $dest = __DIR__."/../public/$rel";
+            is_dir(dirname($dest)) || mkdir(dirname($dest), 0775, true);
+            file_put_contents($dest, $data);
+        }
+        $r['image'] = $rel;
+        $r['bytes'] = strlen($data);
+        $r['quality'] = $q;
+        if ($r['bytes'] > MAX_BYTES) {
+            $overBudget[] = "{$r['slot']} {$r['name']} ({$r['bytes']} bytes at q$q)";
+            $r['note'] = trim(($r['note'] ?? '').' OVER 80 KB BUDGET at minimum quality');
+        }
+    }
+    unset($r['_path'], $r['_md5']);
+}
+unset($r);
+
+usort($rows, fn ($a, $b) => [$a['slot'], $a['name']] <=> [$b['slot'], $b['name']]);
+
+$summary = ['shipped' => [], 'skipped' => [], 'bytes' => [], 'total_shipped' => 0, 'total_skipped' => 0, 'total_bytes' => 0, 'max_bytes' => 0,
+    'duplicate_groups' => $dupes, 'over_budget' => $overBudget];
+foreach ($rows as $r) {
+    $s = $r['slot'];
+    $k = $r['image'] ? 'shipped' : 'skipped';
+    $summary[$k][$s] = ($summary[$k][$s] ?? 0) + 1;
+    $summary['total_'.$k]++;
+    $summary['bytes'][$s] = ($summary['bytes'][$s] ?? 0) + $r['bytes'];
+    $summary['total_bytes'] += $r['bytes'];
+    $summary['max_bytes'] = max($summary['max_bytes'], $r['bytes']);
+}
+
+foreach ($rows as $r) {
+    printf("%-7s %-17s %s  %s\n", $r['slot'], $r['name'], $r['image'] ? sprintf('%6.1f KB q%d', $r['bytes'] / 1024, $r['quality']) : 'SKIPPED      ', $r['image'] ? ($r['note'] ?? '') : $r['reason']);
+}
+printf("\nshipped %d / skipped %d, total %.2f MB, max %.1f KB%s\n", $summary['total_shipped'], $summary['total_skipped'], $summary['total_bytes'] / 1048576, $summary['max_bytes'] / 1024, $dry ? '  [dry-run: nothing written]' : '');
+
+if (! $dry) {
+    file_put_contents(MANIFEST, json_encode(['summary' => $summary, 'items' => $rows], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+    $keep = array_column($rows, 'image');
+    foreach (glob(OUT_DIR.'/*/*') ?: [] as $f) {
+        $rel = 'images/items/'.basename(dirname($f)).'/'.basename($f);
+        if (! in_array($rel, $keep, true)) {
+            echo "WARNING: $rel is not in the manifest (left in place)\n";
+        }
+    }
+}

@@ -1,6 +1,5 @@
 @props([
     'item',
-    'art',
     'icon',
     'slotLabel',
     'headline' => null,
@@ -42,14 +41,15 @@
     <button type="button" class="group relative block w-full"
             wire:click="selectItem({{ $item->id }})"
             aria-label="{{ __('Details for :name', ['name' => $item->name]) }}">
-        @if ($art)
-            <img class="h-40 w-full object-contain" src="{{ $art }}" alt="{{ $item->name }}">
+        @if ($art = $item->imageUrl())
+            <img class="h-40 w-full object-contain" src="{{ $art }}" alt="{{ $item->name }}" loading="lazy">
         @else
-            {{-- No art of its own. Every item's `image` is still null, so the old
-                 crest fallback drew the same flaming skull on all eleven cards —
-                 a badge that said nothing. Home's roundel says the slot instead,
-                 which is the one thing a placeholder can honestly tell you, and
-                 it yields to real art the moment an item has any. --}}
+            {{-- No art of its own (the starters and the swords still without
+                 any). The old crest fallback drew the same flaming skull on
+                 every such card — a badge that said nothing. Home's roundel
+                 says the slot instead, which is the one thing a placeholder can
+                 honestly tell you, and it yields to real art the moment an item
+                 has any. --}}
             <span class="flex h-40 w-full items-center justify-center">
                 <x-icon-roundel size="lg" :icon="$icon" :muted="$closed" />
             </span>

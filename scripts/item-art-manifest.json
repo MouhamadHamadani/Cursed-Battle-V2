@@ -1,0 +1,835 @@
+{
+    "summary": {
+        "shipped": {
+            "body": 20,
+            "head": 20,
+            "shield": 20,
+            "weapon": 16
+        },
+        "skipped": {
+            "weapon": 4
+        },
+        "bytes": {
+            "body": 970700,
+            "head": 728686,
+            "shield": 875506,
+            "weapon": 344712
+        },
+        "total_shipped": 76,
+        "total_skipped": 4,
+        "total_bytes": 2919604,
+        "max_bytes": 65680,
+        "duplicate_groups": [
+            {
+                "md5": "5eac1710635b70f8f11cfe13b89ada2e",
+                "items": [
+                    "weapon Serpentine",
+                    "weapon Emberwing"
+                ]
+            }
+        ],
+        "over_budget": []
+    },
+    "items": [
+        {
+            "name": "Blazeguard",
+            "slot": "body",
+            "image": "images/items/body/blazeguard.webp",
+            "reason": "ok",
+            "bytes": 59328,
+            "source": "weapons/Armors/Blazeguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Bloodguard",
+            "slot": "body",
+            "image": "images/items/body/bloodguard.webp",
+            "reason": "ok",
+            "bytes": 52610,
+            "source": "weapons/Armors/Bloodguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Earthplate",
+            "slot": "body",
+            "image": "images/items/body/earthplate.webp",
+            "reason": "ok",
+            "bytes": 52644,
+            "source": "weapons/Armors/Earthplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Flameheart",
+            "slot": "body",
+            "image": "images/items/body/flameheart.webp",
+            "reason": "ok",
+            "bytes": 47666,
+            "source": "weapons/Armors/Flameheart.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Frostplate",
+            "slot": "body",
+            "image": "images/items/body/frostplate.webp",
+            "reason": "ok",
+            "bytes": 56214,
+            "source": "weapons/Armors/Frostplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Galemail",
+            "slot": "body",
+            "image": "images/items/body/galemail.webp",
+            "reason": "ok",
+            "bytes": 59464,
+            "source": "weapons/Armors/Galemail.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ivory Aegis",
+            "slot": "body",
+            "image": "images/items/body/ivory-aegis.webp",
+            "reason": "ok",
+            "bytes": 55770,
+            "source": "weapons/Armors/Ivory Aegis.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Nightmantle",
+            "slot": "body",
+            "image": "images/items/body/nightmantle.webp",
+            "reason": "ok",
+            "bytes": 12666,
+            "source": "weapons/Armors/Nightveil.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Radiantscale",
+            "slot": "body",
+            "image": "images/items/body/radiantscale.webp",
+            "reason": "ok",
+            "bytes": 56186,
+            "source": "weapons/Armors/Radiantscale.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ravenplate",
+            "slot": "body",
+            "image": "images/items/body/ravenplate.webp",
+            "reason": "ok",
+            "bytes": 58794,
+            "source": "weapons/Armors/Ravenplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Shadowcloak",
+            "slot": "body",
+            "image": "images/items/body/shadowcloak.webp",
+            "reason": "ok",
+            "bytes": 21220,
+            "source": "weapons/Armors/Shadowcloak.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Silentwrap",
+            "slot": "body",
+            "image": "images/items/body/silentwrap.webp",
+            "reason": "ok",
+            "bytes": 24408,
+            "source": "weapons/Armors/Silentwrap.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Skyplate",
+            "slot": "body",
+            "image": "images/items/body/skyplate.webp",
+            "reason": "ok",
+            "bytes": 59150,
+            "source": "weapons/Armors/Skyplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Soulguard",
+            "slot": "body",
+            "image": "images/items/body/soulguard.webp",
+            "reason": "ok",
+            "bytes": 35082,
+            "source": "weapons/Armors/Soulguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Spectreweave",
+            "slot": "body",
+            "image": "images/items/body/spectreweave.webp",
+            "reason": "ok",
+            "bytes": 44864,
+            "source": "weapons/Armors/Spectreweave.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Starplate",
+            "slot": "body",
+            "image": "images/items/body/starplate.webp",
+            "reason": "ok",
+            "bytes": 59230,
+            "source": "weapons/Armors/Starplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Stormshell",
+            "slot": "body",
+            "image": "images/items/body/stormshell.webp",
+            "reason": "ok",
+            "bytes": 58270,
+            "source": "weapons/Armors/Stormshell.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Thundermail",
+            "slot": "body",
+            "image": "images/items/body/thundermail.webp",
+            "reason": "ok",
+            "bytes": 48338,
+            "source": "weapons/Armors/Thundermail.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Tideplate",
+            "slot": "body",
+            "image": "images/items/body/tideplate.webp",
+            "reason": "ok",
+            "bytes": 46416,
+            "source": "weapons/Armors/Tideplate.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Verdant Shell",
+            "slot": "body",
+            "image": "images/items/body/verdant-shell.webp",
+            "reason": "ok",
+            "bytes": 62380,
+            "source": "weapons/Armors/Verdant Shell.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Aegislight",
+            "slot": "head",
+            "image": "images/items/head/aegislight.webp",
+            "reason": "ok",
+            "bytes": 42660,
+            "source": "weapons/Helmets/Aegislight.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Blazecrest",
+            "slot": "head",
+            "image": "images/items/head/blazecrest.webp",
+            "reason": "ok",
+            "bytes": 35814,
+            "source": "weapons/Helmets/Blazeguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Bloodhelm",
+            "slot": "head",
+            "image": "images/items/head/bloodhelm.webp",
+            "reason": "ok",
+            "bytes": 36288,
+            "source": "weapons/Helmets/Bloodguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Earthstone",
+            "slot": "head",
+            "image": "images/items/head/earthstone.webp",
+            "reason": "ok",
+            "bytes": 41866,
+            "source": "weapons/Helmets/Earthstone.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Flamebourne",
+            "slot": "head",
+            "image": "images/items/head/flamebourne.webp",
+            "reason": "ok",
+            "bytes": 36384,
+            "source": "weapons/Helmets/Flamebourne.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Frostpeak",
+            "slot": "head",
+            "image": "images/items/head/frostpeak.webp",
+            "reason": "ok",
+            "bytes": 49370,
+            "source": "weapons/Helmets/Frostpeak.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Galeforce",
+            "slot": "head",
+            "image": "images/items/head/galeforce.webp",
+            "reason": "ok",
+            "bytes": 52712,
+            "source": "weapons/Helmets/Galeforce.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ivory Crown",
+            "slot": "head",
+            "image": "images/items/head/ivory-crown.webp",
+            "reason": "ok",
+            "bytes": 21816,
+            "source": "weapons/Helmets/Ivory Crown.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Nightveil",
+            "slot": "head",
+            "image": "images/items/head/nightveil.webp",
+            "reason": "ok",
+            "bytes": 14492,
+            "source": "weapons/Helmets/Nightveil.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ravencrest",
+            "slot": "head",
+            "image": "images/items/head/ravencrest.webp",
+            "reason": "ok",
+            "bytes": 62552,
+            "source": "weapons/Helmets/Ravencrest.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Shadowmask",
+            "slot": "head",
+            "image": "images/items/head/shadowmask.webp",
+            "reason": "ok",
+            "bytes": 14590,
+            "source": "weapons/Helmets/Shadowmask.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Silentshroud",
+            "slot": "head",
+            "image": "images/items/head/silentshroud.webp",
+            "reason": "ok",
+            "bytes": 18156,
+            "source": "weapons/Helmets/Silentshroud.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Skycrest",
+            "slot": "head",
+            "image": "images/items/head/skycrest.webp",
+            "reason": "ok",
+            "bytes": 43198,
+            "source": "weapons/Helmets/Skyward.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Soulwarden",
+            "slot": "head",
+            "image": "images/items/head/soulwarden.webp",
+            "reason": "ok",
+            "bytes": 15272,
+            "source": "weapons/Helmets/Soulwarden 2.png",
+            "quality": 90,
+            "note": "plain-named file rejected (weapons/Helmets/Soulwarden.png: corner check failed, opaque at bottom-left + bottom-right); alternate used"
+        },
+        {
+            "name": "Spectregaze",
+            "slot": "head",
+            "image": "images/items/head/spectregaze.webp",
+            "reason": "ok",
+            "bytes": 29326,
+            "source": "weapons/Helmets/Spectregaze.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Starhelm",
+            "slot": "head",
+            "image": "images/items/head/starhelm.webp",
+            "reason": "ok",
+            "bytes": 53850,
+            "source": "weapons/Helmets/Starshield.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Stormcrest",
+            "slot": "head",
+            "image": "images/items/head/stormcrest.webp",
+            "reason": "ok",
+            "bytes": 33408,
+            "source": "weapons/Helmets/Stormcrest.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Thunderhelm",
+            "slot": "head",
+            "image": "images/items/head/thunderhelm.webp",
+            "reason": "ok",
+            "bytes": 46286,
+            "source": "weapons/Helmets/Thunderguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Tidecaller",
+            "slot": "head",
+            "image": "images/items/head/tidecaller.webp",
+            "reason": "ok",
+            "bytes": 35274,
+            "source": "weapons/Helmets/Tidecaller.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Verdant Helm",
+            "slot": "head",
+            "image": "images/items/head/verdant-helm.webp",
+            "reason": "ok",
+            "bytes": 45372,
+            "source": "weapons/Helmets/Verdant Helm.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Blazebarrier",
+            "slot": "shield",
+            "image": "images/items/shield/blazebarrier.webp",
+            "reason": "ok",
+            "bytes": 42118,
+            "source": "weapons/Shields/Blazebarrier.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Bloodwarden",
+            "slot": "shield",
+            "image": "images/items/shield/bloodwarden.webp",
+            "reason": "ok",
+            "bytes": 51260,
+            "source": "weapons/Shields/Bloodwarden.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Earthbulwark",
+            "slot": "shield",
+            "image": "images/items/shield/earthbulwark.webp",
+            "reason": "ok",
+            "bytes": 37894,
+            "source": "weapons/Shields/Earthbulwark.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Flameguard",
+            "slot": "shield",
+            "image": "images/items/shield/flameguard.webp",
+            "reason": "ok",
+            "bytes": 49168,
+            "source": "weapons/Shields/Flameguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Frostbarrier",
+            "slot": "shield",
+            "image": "images/items/shield/frostbarrier.webp",
+            "reason": "ok",
+            "bytes": 61886,
+            "source": "weapons/Shields/Frostbarrier.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Galeward",
+            "slot": "shield",
+            "image": "images/items/shield/galeward.webp",
+            "reason": "ok",
+            "bytes": 50152,
+            "source": "weapons/Shields/Galeward.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ivory Bastion",
+            "slot": "shield",
+            "image": "images/items/shield/ivory-bastion.webp",
+            "reason": "ok",
+            "bytes": 32452,
+            "source": "weapons/Shields/Ivory Bastion.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Lightaegis",
+            "slot": "shield",
+            "image": "images/items/shield/lightaegis.webp",
+            "reason": "ok",
+            "bytes": 50458,
+            "source": "weapons/Shields/Lightaegis.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Nightward",
+            "slot": "shield",
+            "image": "images/items/shield/nightward.webp",
+            "reason": "ok",
+            "bytes": 11452,
+            "source": "weapons/Shields/Nightveil.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ravenwall",
+            "slot": "shield",
+            "image": "images/items/shield/ravenwall.webp",
+            "reason": "ok",
+            "bytes": 59638,
+            "source": "weapons/Shields/Ravenwall.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Shadowbuckler",
+            "slot": "shield",
+            "image": "images/items/shield/shadowbuckler.webp",
+            "reason": "ok",
+            "bytes": 21348,
+            "source": "weapons/Shields/Shadowbuckler.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Silentward",
+            "slot": "shield",
+            "image": "images/items/shield/silentward.webp",
+            "reason": "ok",
+            "bytes": 51652,
+            "source": "weapons/Shields/Silentward.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Skyward",
+            "slot": "shield",
+            "image": "images/items/shield/skyward.webp",
+            "reason": "ok",
+            "bytes": 45942,
+            "source": "weapons/Shields/Skyward.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Soulward",
+            "slot": "shield",
+            "image": "images/items/shield/soulward.webp",
+            "reason": "ok",
+            "bytes": 32370,
+            "source": "weapons/Shields/Soulward.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Spectrewall",
+            "slot": "shield",
+            "image": "images/items/shield/spectrewall.webp",
+            "reason": "ok",
+            "bytes": 25804,
+            "source": "weapons/Shields/Spectrewall.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Starshield",
+            "slot": "shield",
+            "image": "images/items/shield/starshield.webp",
+            "reason": "ok",
+            "bytes": 65680,
+            "source": "weapons/Shields/Starshield.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Stormwall",
+            "slot": "shield",
+            "image": "images/items/shield/stormwall.webp",
+            "reason": "ok",
+            "bytes": 44382,
+            "source": "weapons/Shields/Stormwall.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Thunderguard",
+            "slot": "shield",
+            "image": "images/items/shield/thunderguard.webp",
+            "reason": "ok",
+            "bytes": 32678,
+            "source": "weapons/Shields/Thunderguard.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Tidebreaker",
+            "slot": "shield",
+            "image": "images/items/shield/tidebreaker.webp",
+            "reason": "ok",
+            "bytes": 47930,
+            "source": "weapons/Shields/Tidebreaker.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Verdant Bulwark",
+            "slot": "shield",
+            "image": "images/items/shield/verdant-bulwark.webp",
+            "reason": "ok",
+            "bytes": 61242,
+            "source": "weapons/Shields/Verdant Bulwark.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ancientspire",
+            "slot": "weapon",
+            "image": "images/items/weapon/ancientspire.webp",
+            "reason": "ok",
+            "bytes": 24342,
+            "source": "weapons/Swords_old/Ancientspire.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ashenblade",
+            "slot": "weapon",
+            "image": null,
+            "reason": "weapons/Swords_old/Ashenblade.png: subject touches 2 canvas edges (max 1)",
+            "bytes": 0,
+            "source": "weapons/Swords_old/Ashenblade.png",
+            "quality": null,
+            "note": null
+        },
+        {
+            "name": "Azuretide",
+            "slot": "weapon",
+            "image": "images/items/weapon/azuretide.webp",
+            "reason": "ok",
+            "bytes": 31332,
+            "source": "weapons/Swords_old/Azuretide.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Bloodmoon",
+            "slot": "weapon",
+            "image": "images/items/weapon/bloodmoon.webp",
+            "reason": "ok",
+            "bytes": 21090,
+            "source": "weapons/Swords_old/Bloodmoon.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Celestial Edge",
+            "slot": "weapon",
+            "image": "images/items/weapon/celestial-edge.webp",
+            "reason": "ok",
+            "bytes": 25608,
+            "source": "weapons/Swords_old/Celestial Edge.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Duskbringer",
+            "slot": "weapon",
+            "image": "images/items/weapon/duskbringer.webp",
+            "reason": "ok",
+            "bytes": 19012,
+            "source": "weapons/Swords_old/Duskbringer.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Ebonfire",
+            "slot": "weapon",
+            "image": "images/items/weapon/ebonfire.webp",
+            "reason": "ok",
+            "bytes": 15504,
+            "source": "weapons/Swords_old/Ebonfire.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Echofrost",
+            "slot": "weapon",
+            "image": "images/items/weapon/echofrost.webp",
+            "reason": "ok",
+            "bytes": 26044,
+            "source": "weapons/Swords_old/Echofrost.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Emberwing",
+            "slot": "weapon",
+            "image": null,
+            "reason": "byte-identical to Serpentine (md5 5eac1710635b70f8f11cfe13b89ada2e); two items must not share one picture",
+            "bytes": 0,
+            "source": "weapons/Swords_old/Emberwing.png",
+            "quality": null,
+            "note": null
+        },
+        {
+            "name": "Frostbite",
+            "slot": "weapon",
+            "image": "images/items/weapon/frostbite.webp",
+            "reason": "ok",
+            "bytes": 21402,
+            "source": "weapons/Swords_old/Frostbite.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Grimtalon",
+            "slot": "weapon",
+            "image": "images/items/weapon/grimtalon.webp",
+            "reason": "ok",
+            "bytes": 25274,
+            "source": "weapons/Swords_old/Grimtalon.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Quicksilver",
+            "slot": "weapon",
+            "image": "images/items/weapon/quicksilver.webp",
+            "reason": "ok",
+            "bytes": 22406,
+            "source": "weapons/Swords_old/Quicksilver.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Serpentine",
+            "slot": "weapon",
+            "image": null,
+            "reason": "byte-identical to Emberwing (md5 5eac1710635b70f8f11cfe13b89ada2e); two items must not share one picture",
+            "bytes": 0,
+            "source": "weapons/Swords_old/Serpentine.png",
+            "quality": null,
+            "note": null
+        },
+        {
+            "name": "Shadowstrike",
+            "slot": "weapon",
+            "image": "images/items/weapon/shadowstrike.webp",
+            "reason": "ok",
+            "bytes": 11782,
+            "source": "weapons/Swords_old/Shadowstrike.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Soulrender",
+            "slot": "weapon",
+            "image": "images/items/weapon/soulrender.webp",
+            "reason": "ok",
+            "bytes": 11970,
+            "source": "weapons/Swords_old/Soulrender.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Starfall",
+            "slot": "weapon",
+            "image": "images/items/weapon/starfall.webp",
+            "reason": "ok",
+            "bytes": 14226,
+            "source": "weapons/Swords_old/Starfall.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Stormheart",
+            "slot": "weapon",
+            "image": "images/items/weapon/stormheart.webp",
+            "reason": "ok",
+            "bytes": 21546,
+            "source": "weapons/Swords_old/Stormheart.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Thunderclaw",
+            "slot": "weapon",
+            "image": null,
+            "reason": "weapons/Swords_old/Thunderclaw.png: subject touches 2 canvas edges (max 1)",
+            "bytes": 0,
+            "source": "weapons/Swords_old/Thunderclaw.png",
+            "quality": null,
+            "note": null
+        },
+        {
+            "name": "Verdant Thorn",
+            "slot": "weapon",
+            "image": "images/items/weapon/verdant-thorn.webp",
+            "reason": "ok",
+            "bytes": 28790,
+            "source": "weapons/Swords_old/Verdant Thorn.png",
+            "quality": 90,
+            "note": null
+        },
+        {
+            "name": "Vortexsteel",
+            "slot": "weapon",
+            "image": "images/items/weapon/vortexsteel.webp",
+            "reason": "ok",
+            "bytes": 24384,
+            "source": "weapons/Swords_old/Vortexsteel.png",
+            "quality": 90,
+            "note": null
+        }
+    ]
+}

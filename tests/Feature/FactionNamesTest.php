@@ -48,7 +48,7 @@ test('a universal item has no faction name and a locked one carries its faction'
 
 test('the item card shows the lock tag for a faction item and nothing for a universal one', function () {
     $card = fn (Item $item) => $this->blade(
-        '<x-item-card :item="$item" :art="null" icon="fa-sword" slot-label="Weapon">x</x-item-card>',
+        '<x-item-card :item="$item" icon="fa-sword" slot-label="Weapon">x</x-item-card>',
         ['item' => $item],
     );
 

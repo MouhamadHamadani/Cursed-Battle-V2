@@ -43,13 +43,9 @@
             return $best;
         };
 
-        // Null when the item has no art of its own. The card and the popup each
-        // fall back to a slot roundel rather than to the crest, which drew the
-        // same flaming skull on every one of them.
-        $artOf = fn ($item) => $item->image && file_exists(public_path($item->image))
-            ? asset($item->image)
-            : null;
-
+        // Art comes from Item::imageUrl(), null when the item has none: the
+        // card and the popup each fall back to a slot roundel rather than to
+        // the crest, which drew the same flaming skull on every one of them.
         $iconOf = fn (string $slot) => match ($slot) {
             'shield' => 'fa-shield-halved',
             'head' => 'fa-helmet-battle',
@@ -138,7 +134,6 @@
                         <x-item-card wire:key="shop-{{ $item->id }}"
                                      class="basis-full sm:basis-[calc(50%-0.75rem)] lg:basis-[calc(33.333%-1rem)]"
                                      :item="$item"
-                                         :art="$artOf($item)"
                                          :icon="$iconOf($item->slot)"
                                          :slot-label="$slotLabel($item->slot)"
                                          :headline="$headlineOf($item)"
@@ -199,7 +194,6 @@
                         <x-item-card wire:key="inv-{{ $characterItem->id }}"
                                      class="basis-full sm:basis-[calc(50%-0.75rem)] lg:basis-[calc(33.333%-1rem)]"
                                      :item="$item"
-                                         :art="$artOf($item)"
                                          :icon="$iconOf($item->slot)"
                                          :slot-label="$slotLabel($item->slot)"
                                          :headline="$headlineOf($item)"
@@ -252,8 +246,8 @@
             @endphp
 
             <div class="p-8 text-center">
-                @if ($artOf($detail))
-                    <img class="h-56 w-full object-contain" src="{{ $artOf($detail) }}" alt="{{ $detail->name }}">
+                @if ($art = $detail->imageUrl())
+                    <img class="h-56 w-full object-contain" src="{{ $art }}" alt="{{ $detail->name }}">
                 @else
                     <span class="flex h-56 w-full items-center justify-center">
                         <x-icon-roundel size="lg" :icon="$iconOf($detail->slot)" />
