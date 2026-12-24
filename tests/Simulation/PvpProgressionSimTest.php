@@ -116,11 +116,11 @@ function pvpGroup(string $file, string $policy, int $n, int $lo, int $hi): void
     Sim::emit($file, "### {$policy} · N = {$n} · population levels {$lo}..{$hi} · ".count($runs).' seeds · cap '.PVP_CAP." h\n\n"
         .Sim::table(['level', 'hours: median (p10–p90) [runs reaching it]'], $rows)
         .sprintf("\n- population's highest level at the end, per seed: %s (it started at %d); XP the main's losses minted to it, per seed: %s\n", implode('/', array_map(fn ($p) => $p->popEnd['maxLevel'], $runs)), $hi, implode('/', array_map(fn ($p) => $p->popEnd['xp'], $runs)))
-        .sprintf("- level at 24 h / 168 h / 720 h, per seed: %s · %s · %s (Work-only: L%d · L%d · L%d)\n- runs no better than Work-only at 168 h: %d/%d\n- medians per run: win %s%%, fights/h %s, combat gold/h %s, work gold/h %s, re-roll gold/h %s, halved-win share %s%%, refill energy %s, refill HP %s, trains %s\n- catalogue buy-out (2,210 gold and L8) at, per seed: %s h\n",
+        .sprintf("- level at 24 h / 168 h / 720 h, per seed: %s · %s · %s (Work-only: L%d · L%d · L%d)\n- runs no better than Work-only at 168 h: %d/%d\n- medians per run: win %s%%, fights/h %s, combat gold/h %s, work gold/h %s, re-roll gold/h %s, halved-win share %s%%, capped (unpaid) win share %s%%, refill energy %s, refill HP %s, trains %s\n- catalogue buy-out (2,210 gold and L8) at, per seed: %s h\n",
             $levels(24), $levels(168), $levels(720), $ref[24], $ref[168], $ref[720], $trapped, count($runs),
             $med(fn ($p) => 100 * $p->wins / max(1, $p->fights)), $med(fn ($p) => $p->fights / $p->sim->hours()),
             $med(fn ($p) => $p->goldCombat / $p->sim->hours()), $med(fn ($p) => $p->goldWork / $p->sim->hours()), $med(fn ($p) => $p->rerollSpend / $p->sim->hours()),
-            $med(fn ($p) => 100 * $p->halvedWins / max(1, $p->wins)), $med(fn ($p) => $p->refillEnergy), $med(fn ($p) => $p->refillHp), $med(fn ($p) => $p->trains),
+            $med(fn ($p) => 100 * $p->halvedWins / max(1, $p->wins)), $med(fn ($p) => 100 * $p->cappedWins / max(1, $p->wins)), $med(fn ($p) => $p->refillEnergy), $med(fn ($p) => $p->refillHp), $med(fn ($p) => $p->trains),
             implode('/', array_map(fn ($p) => $p->buyoutAt === null ? '—' : Sim::fmt($p->buyoutAt, 0), $runs))));
 
     // Where the level-gap halving bites: XP rate and the halved share of wins per level band.
