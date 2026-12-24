@@ -44,6 +44,9 @@ class CombatService
     /** Minutes the loser is hospitalized (blocked from combat only). */
     public const HOSPITAL_MINUTES = 30;
 
+    /** Minutes after release during which a human cannot be revealed or attacked (ADR-005). */
+    public const RELEASE_PROTECTION_MINUTES = 10;
+
     /** A winning attacker's XP = XP_BASE + loser.level * XP_PER_LEVEL (halved past FARM_GAP). */
     public const XP_BASE = 50;
 
@@ -183,6 +186,10 @@ class CombatService
 
         if ($defender->isHospitalized()) {
             throw new GameActionException('That target is hospitalized and cannot be attacked.');
+        }
+
+        if ($defender->isProtected()) {
+            throw new GameActionException('That one has only just left the infirmary.');
         }
 
         if ($attacker->health <= 0) {

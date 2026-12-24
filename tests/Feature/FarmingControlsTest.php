@@ -5,6 +5,8 @@ use App\Models\Character;
 use App\Models\CombatLog;
 use App\Models\User;
 use App\Services\CombatService;
+use App\Services\GameActionException;
+use App\Services\OpponentService;
 use Livewire\Livewire;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -171,4 +173,73 @@ test('the mark card says nothing about bounty while a paid win is left', functio
         ->call('attack')
         ->assertSet('lastFight.reward_capped', false, true)
         ->assertDontSee('No bounty');
+});
+
+// Release protection (ADR-005 fork 2): 10 minutes after leaving hospital, humans only.
+
+test('a human is neither revealed nor attackable for 10 minutes after leaving hospital', function () {
+    $this->freezeSecond();
+    $hunter = bountyHunter();
+    $mark = bountyMark(['hospitalized_until' => now()]);
+    $search = app(OpponentService::class);
+
+    $this->travel(10 * 60 - 1)->seconds();
+    expect($mark->fresh()->isProtected())->toBeTrue()
+        ->and(fn () => $search->find($hunter->fresh()))->toThrow(GameActionException::class, 'There is no one else to face.')
+        ->and(fn () => bountyFight($hunter, $mark))->toThrow(GameActionException::class, 'That one has only just left the infirmary.')
+        ->and(CombatLog::count())->toBe(0);
+
+    $this->travel(1)->seconds();
+    expect($mark->fresh()->isProtected())->toBeFalse()
+        ->and($search->find($hunter->fresh())->id)->toBe($mark->id)
+        ->and(bountyFight($hunter, $mark)->winner->id)->toBe($hunter->id);
+});
+
+test('protection is re-checked under the lock, so a stale read of the defender does not get through', function () {
+    $hunter = bountyHunter();
+    $mark = bountyMark();
+    $stale = $mark->fresh();
+    $mark->forceFill(['hospitalized_until' => now()->subMinute()])->save();
+
+    expect(fn () => (new CombatService)->resolve($hunter, $stale))
+        ->toThrow(GameActionException::class, 'That one has only just left the infirmary.')
+        ->and(CombatLog::count())->toBe(0);
+});
+
+test('a protected character can still attack', function () {
+    $hunter = bountyHunter(['hospitalized_until' => now()->subMinute()]);
+
+    expect(bountyFight($hunter, bountyMark())->winner->id)->toBe($hunter->id);
+});
+
+test('a mark that becomes protected reads as no mark, so the replacement is free', function () {
+    $hunter = bountyHunter(['gold' => 100]);
+    $first = bountyMark();
+    $search = app(OpponentService::class);
+    $search->find($hunter);
+    $other = bountyMark();
+    $first->forceFill(['hospitalized_until' => now()->subMinute()])->save();
+
+    expect($search->current($hunter->fresh()))->toBeNull()
+        ->and($search->cost($hunter->fresh()))->toBe(0)
+        ->and($search->find($hunter->fresh())->id)->toBe($other->id)
+        ->and($hunter->fresh()->gold)->toBe(100);
+});
+
+test('bots are exempt: revealable and attackable the moment they leave hospital', function () {
+    $hunter = bountyHunter();
+    $bot = bountyMark(['hospitalized_until' => now()]);
+    $bot->forceFill(['is_bot' => true])->save();
+
+    expect($bot->fresh()->isProtected())->toBeFalse()
+        ->and(app(OpponentService::class)->find($hunter->fresh())->id)->toBe($bot->id)
+        ->and(bountyFight($hunter, $bot)->winner->id)->toBe($hunter->id);
+});
+
+test('a bot still in hospital is not revealed', function () {
+    $bot = bountyMark(['hospitalized_until' => now()->addMinute()]);
+    $bot->forceFill(['is_bot' => true])->save();
+
+    expect(fn () => app(OpponentService::class)->find(bountyHunter()))
+        ->toThrow(GameActionException::class, 'There is no one else to face.');
 });

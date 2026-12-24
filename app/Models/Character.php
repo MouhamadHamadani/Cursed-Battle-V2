@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CombatService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -88,6 +89,19 @@ class Character extends Model
     public function isHospitalized(): bool
     {
         return $this->hospitalized_until !== null && $this->hospitalized_until->isFuture();
+    }
+
+    /**
+     * Release protection (ADR-005): for a short while after leaving hospital a
+     * character can be neither revealed nor attacked. It may still attack.
+     * Bots are exempt (owner decision, 2026-12-25).
+     */
+    public function isProtected(): bool
+    {
+        return ! $this->is_bot
+            && $this->hospitalized_until !== null
+            && ! $this->hospitalized_until->isFuture()
+            && $this->hospitalized_until->copy()->addMinutes(CombatService::RELEASE_PROTECTION_MINUTES)->isFuture();
     }
 
     /**
