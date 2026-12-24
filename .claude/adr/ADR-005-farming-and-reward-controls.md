@@ -396,12 +396,12 @@ Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL`
 ## Action Items
 
 1. [x] Owner answers forks 1–9 and the tunables. Only the owner sets Status to Accepted.
-2. [ ] Before any code:
+2. [x] Before any code:
    - database-expert answers DB-5 to DB-7;
    - exploit-auditor answers EA-1 to EA-3;
    - balance-analyst confirms R and W (BA-1) and simulates `FARM_GAP` 2 (BA-2).
-3. [ ] Migration: the composite index on `combat_logs` in the shape DB-5 settles. It must run on SQLite (the test suite) and on MySQL.
-4. [ ] `CombatService`:
+3. [x] Migration: the composite index on `combat_logs` in the shape DB-5 settles. It must run on SQLite (the test suite) and on MySQL.
+4. [x] `CombatService`:
    - attacker-only payout;
    - `REPEAT_WINDOW_HOURS` / `REPEAT_PAID_WINS` / `RELEASE_PROTECTION_MINUTES`;
    - `paidWinsInWindow()` inside the transaction;
@@ -409,14 +409,14 @@ Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL`
    - the protected-defender check in `assertCanFight()`.
    
    `CombatResult` gets `rewardCapped`, included in `toArray()`.
-5. [ ] `Character::isProtected()`; the `OpponentService::find()` eligibility threshold; `current()` returns null for a protected mark.
-6. [ ] Battle UI (presentational only):
+5. [x] `Character::isProtected()`; the `OpponentService::find()` eligibility threshold; `current()` returns null for a protected mark.
+6. [x] Battle UI (presentational only):
    - "no bounty left" on the mark card when `paidWinsLeft()` is 0;
    - a capped-win line in the result modal;
    - the protected-target refusal copy.
    
    Optionally, the Hospital page shows when protection ends.
-7. [ ] Tests, seeded and time-travelled (`travel()`, no new RNG):
+7. [x] Tests, seeded and time-travelled (`travel()`, no new RNG):
    - A defender that wins is paid nothing, and the log reads 0 / 0. This rewrites `CombatServiceTest.php:862` ("…while the defender is paid") and the defender-win branch of `:903`.
    - The 7th win over one defender inside 24 h pays 0 / 0, still hospitalizes the loser, and sets `rewardCapped`.
    - After `travel(24)->hours()` it pays again.
@@ -424,12 +424,12 @@ Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL`
    - Halved wins count as paid.
    - A capped fight's `events` are identical to an uncapped mirror under the same seed.
    - Protection: a released character is neither revealed nor attackable for P minutes (both before and under the lock), can attack meanwhile, and is revealed again after P. `current()` treats a protected mark as no mark, so the replacement is free.
-8. [ ] Rewrite the `tests/Exploits` placeholders against the accepted rule:
+8. [x] Rewrite the `tests/Exploits` placeholders against the accepted rule:
    - `AltRingFarmingTest`: measure over at least 24 h (the cap's burst makes 4 h meaningless), with the ceiling taken from fork 1c's arithmetic.
    - `RepeatVictimGriefTest`: the victim gets at least P minutes per cycle, and the griefer is paid at most R times per 24 h. The old 25% placeholder would need P ≥ 90.
-9. [ ] `FARM_GAP` 5 → 2 as its own commit (tunable-only). Update the boundary dataset at `CombatServiceTest.php:832-860`.
-10. [ ] At acceptance, add a dated addendum to ADR-001 (not done by this ADR) covering: only the attacker is paid; the per-victim cap; release protection; the `FARM_GAP` value.
-11. [ ] Docs:
+9. [x] `FARM_GAP` 5 → 2 as its own commit (tunable-only). Update the boundary dataset at `CombatServiceTest.php:832-860`.
+10. [x] At acceptance, add a dated addendum to ADR-001 (not done by this ADR) covering: only the attacker is paid; the per-victim cap; release protection; the `FARM_GAP` value.
+11. [x] Docs:
     - CLAUDE.md, Combat section: who is paid, the cap, protection.
     - README quick reference.
     - DEPLOY.md playtest checklist: the audit's repeat-pair SQL now shows paid wins as `xp_change > 0`.
