@@ -93,8 +93,8 @@ function pvpGroup(string $file, string $policy, int $n, int $lo, int $hi): void
         $runs[] = $p;
         $h = $sim->hours();
 
-        // The marks never act, but a defender that wins is paid like any winner
-        // (CombatService::persistOutcome), so every loss of the main levels them.
+        // The marks never act, and since ADR-005 a defender that wins is paid
+        // nothing, so their end levels are expected to equal their start levels.
         $popEnd = Character::whereKeyNot($p->c->id)->get();
         $lv = Sim::summary($popEnd->pluck('level')->all());
         $p->popEnd = ['maxLevel' => $popEnd->max('level'), 'medLevel' => $lv['median'],
