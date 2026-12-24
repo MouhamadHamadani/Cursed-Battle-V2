@@ -9,15 +9,18 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Security review S-02: throttle:game counts HTTP requests, and Livewire runs
  * every component, call and property update a request carries. This bounds
- * what one request may carry. A page here has two components and a click is
- * one call, so both caps leave room for queued clicks and event round-trips.
+ * what one request may carry.
+ *
+ * The action cap is well above one click on purpose: Livewire queues the clicks
+ * made while a request is in flight and sends them together (30 fast clicks on
+ * an item card were measured as one request of 29 calls).
  */
 class LimitLivewirePayload
 {
     public const MAX_COMPONENTS = 5;
 
     /** Method calls plus property updates, summed over all components. */
-    public const MAX_ACTIONS = 10;
+    public const MAX_ACTIONS = 50;
 
     public function handle(Request $request, Closure $next): Response
     {

@@ -53,9 +53,9 @@ test('the call cap counts calls and property updates across every component', fu
         $shape,
     ))->assertStatus(413);
 })->with([
-    'one over, one component' => [[[11, []]]],
-    'split across components' => [[[6, []], [5, []]]],
-    'property updates count too' => [[[10, ['showResult' => false]]]],
+    'one over, one component' => [[[51, []]]],
+    'split across components' => [[[26, []], [25, []]]],
+    'property updates count too' => [[[50, ['showResult' => false]]]],
 ]);
 
 test('a request with too many components is rejected', function () {
@@ -68,7 +68,16 @@ test('a request at both caps is served', function () {
     $snapshot = battleSnapshot();
 
     postLivewire([
-        livewireEntry($snapshot, calls: 9, updates: ['showResult' => false]),
+        livewireEntry($snapshot, calls: 49, updates: ['showResult' => false]),
         ...array_fill(0, 4, livewireEntry($snapshot)),
     ])->assertOk();
+});
+
+// Measured in a real browser: Livewire queues the clicks made while a request is
+// in flight and sends them together, so 30 impatient clicks on an item card over
+// a slow link arrive as one request of 29 calls. That must not be an error.
+test('the queued clicks of an impatient player are served', function () {
+    $snapshot = battleSnapshot();
+
+    postLivewire([livewireEntry($snapshot, calls: 29)])->assertOk();
 });
