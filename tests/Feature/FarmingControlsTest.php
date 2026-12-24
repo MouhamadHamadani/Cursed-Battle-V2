@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\CombatService;
 use App\Services\GameActionException;
 use App\Services\OpponentService;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -242,4 +243,9 @@ test('a bot still in hospital is not revealed', function () {
 
     expect(fn () => app(OpponentService::class)->find(bountyHunter()))
         ->toThrow(GameActionException::class, 'There is no one else to face.');
+});
+
+// The per-victim count runs inside every fight's locked transaction.
+test('the pair count has an index to run on', function () {
+    expect(Schema::hasIndex('combat_logs', ['attacker_id', 'defender_id', 'created_at']))->toBeTrue();
 });
