@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -32,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         // Laravel's own Model::shouldBeStrict() skeleton convention) so a
         // stray key never 500s a live request; local/testing catch it loud.
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
+        // Read by registration, password reset and password change.
+        Password::defaults(fn () => Password::min($this->app->isProduction() ? 10 : 8));
 
         // Throttle is appended to the 'web' middleware GROUP, not attached to
         // routes/web.php, because Livewire 3 registers POST /livewire/update
