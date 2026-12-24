@@ -613,7 +613,7 @@ test('winner xp and gold reward are both halved by the anti-farm gap when a high
     $result = (new CombatService(new Randomizer(new Mt19937(12345))))->resolve($attacker, $defender);
 
     // xp = XP_BASE 50 + loser.level(1) * XP_PER_LEVEL 10 = 60; winner.level(20) >
-    // loser.level(1) + FARM_GAP(5) is true, so it's halved: floor(60 / 2) = 30.
+    // loser.level(1) + FARM_GAP(2) is true, so it's halved: floor(60 / 2) = 30.
     expect($result->xpChange)->toBe(30);
 
     // Same gate, same halving: gold = GOLD_REWARD_BASE(20) + loser.level(1) *
@@ -857,6 +857,9 @@ test('the anti-farm halving starts strictly past FARM_GAP: a gap of exactly FARM
 })->with([
     'gap of exactly FARM_GAP' => [CombatService::FARM_GAP, false],
     'gap of FARM_GAP + 1' => [CombatService::FARM_GAP + 1, true],
+    // Literal, so a retune of FARM_GAP cannot pass unnoticed (ADR-005: 5 to 2).
+    'two levels above pays in full' => [2, false],
+    'three levels above is halved' => [3, true],
 ]);
 
 test('only the attacker is paid: a defender that wins gets no gold and no xp, and the log reads 0 / 0', function () {

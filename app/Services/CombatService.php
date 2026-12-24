@@ -53,7 +53,7 @@ class CombatService
     public const XP_PER_LEVEL = 10;
 
     /** Anti-farming: XP is halved if winner.level > loser.level + FARM_GAP. */
-    public const FARM_GAP = 5;
+    public const FARM_GAP = 2;
 
     /** An attacker is paid for this many wins over one defender per window (ADR-005). */
     public const REPEAT_PAID_WINS = 6;
