@@ -26,6 +26,11 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Moving the account to another address takes the password, so a
+            // stolen session cannot do it (security review S-11).
+            'current_password' => $this->input('email') === $this->user()->email
+                ? ['exclude']
+                : ['required', 'current_password'],
         ];
     }
 }

@@ -39,7 +39,7 @@ test('flag off: changing the profile email does not lock the account out', funct
     config(['game.require_verified_email' => false]);
     $user = playerWithCharacter(verified: true);
 
-    $this->actingAs($user)->patch('/profile', ['name' => $user->name, 'email' => 'new@example.com']);
+    $this->actingAs($user)->patch('/profile', ['name' => $user->name, 'email' => 'new@example.com', 'current_password' => 'password']);
 
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
     $this->actingAs($user->fresh())->get('/home')->assertOk();
