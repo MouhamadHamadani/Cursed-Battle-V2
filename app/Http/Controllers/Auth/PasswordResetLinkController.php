@@ -30,16 +30,11 @@ class PasswordResetLinkController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        Password::sendResetLink($request->only('email'));
 
-        return $status == Password::RESET_LINK_SENT
-                    ? back()->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        // One answer whatever the broker said: "no such user" and "asked too
+        // recently" (which only a real account can get) would both tell a
+        // stranger which addresses play here.
+        return back()->with('status', __('If that address has an account, we have sent it a password reset link.'));
     }
 }
