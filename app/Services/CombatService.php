@@ -33,7 +33,7 @@ class CombatService
      * reward: the winner's gold gain no longer comes out of the loser's
      * balance, so the loser's gold is never touched by combat.
      *
-     * Winner's gold = GOLD_REWARD_BASE + loser.level * GOLD_REWARD_PER_LEVEL
+     * A winning attacker's gold = GOLD_REWARD_BASE + loser.level * GOLD_REWARD_PER_LEVEL
      * (same shape as the XP formula below, halved by the same FARM_GAP
      * anti-farm check). Starting values — game-balance knobs, tune freely.
      */
@@ -44,7 +44,7 @@ class CombatService
     /** Minutes the loser is hospitalized (blocked from combat only). */
     public const HOSPITAL_MINUTES = 30;
 
-    /** Winner's XP = XP_BASE + loser.level * XP_PER_LEVEL (halved past FARM_GAP). */
+    /** A winning attacker's XP = XP_BASE + loser.level * XP_PER_LEVEL (halved past FARM_GAP). */
     public const XP_BASE = 50;
 
     public const XP_PER_LEVEL = 10;
@@ -335,13 +335,10 @@ class CombatService
 
         $loser->hospitalized_until = now()->addMinutes(self::HOSPITAL_MINUTES);
 
-        // ADR-006 §5: a bot that wins is paid nothing, so bots never level or
-        // drift off their tuned stat line. Bots never attack, so a bot winner is
-        // always the defender, and the log below already reports 0 / 0 for that
-        // side. Narrower than ADR-005 fork 4 on purpose: a HUMAN defender that
-        // wins is still paid. Everything else (hospital, both saves, the search
-        // reset) runs as before, and nothing here draws from the RNG.
-        $payWinner = ! $winner->is_bot;
+        // ADR-005: only the attacker is ever paid; a defender chose no fight.
+        // The is_bot half keeps ADR-006 §5 true for any caller that sends a bot
+        // to attack (the game has none). Nothing here draws from the RNG.
+        $paid = $winnerKey === 'attacker' && ! $attacker->is_bot;
 
         $goldReward = 0;
         $xp = 0;
@@ -349,33 +346,28 @@ class CombatService
 
         // Same anti-farm gap gates both rewards below: beating an opponent
         // far below your level halves the payout, whether it's gold or xp.
-        $isFarmGap = $winner->level > $loser->level + self::FARM_GAP;
+        $isFarmGap = $attacker->level > $defender->level + self::FARM_GAP;
 
-        if ($payWinner) {
+        if ($paid) {
             // Minted, not stolen — the loser's gold is never touched by combat.
-            $goldReward = self::GOLD_REWARD_BASE + $loser->level * self::GOLD_REWARD_PER_LEVEL;
+            $goldReward = self::GOLD_REWARD_BASE + $defender->level * self::GOLD_REWARD_PER_LEVEL;
             if ($isFarmGap) {
                 $goldReward = (int) floor($goldReward / 2);
             }
-            $winner->gold += $goldReward;
+            $attacker->gold += $goldReward;
         }
 
         $attacker->save();
         $defender->save();
 
-        if ($payWinner) {
-            $xp = self::XP_BASE + $loser->level * self::XP_PER_LEVEL;
+        if ($paid) {
+            $xp = self::XP_BASE + $defender->level * self::XP_PER_LEVEL;
             if ($isFarmGap) {
                 $xp = (int) floor($xp / 2);
             }
 
-            $levelResult = app(LevelingService::class)->awardXp($winner, $xp);
+            $levelResult = app(LevelingService::class)->awardXp($attacker, $xp);
         }
-
-        $attackerWon = $winnerKey === 'attacker';
-        // The loser's own gold never moves, so there's nothing to report when the attacker lost.
-        $goldChange = $attackerWon ? $goldReward : 0;
-        $xpChange = $attackerWon ? $xp : 0;
 
         CombatLog::create([
             'attacker_id' => $attacker->id,
@@ -386,8 +378,8 @@ class CombatService
             'defender_stats' => $defenderSnapshot,
             'events' => $events,
             'winner_id' => $winner->id,
-            'gold_change' => $goldChange,
-            'xp_change' => $xpChange,
+            'gold_change' => $goldReward,
+            'xp_change' => $xp,
         ]);
 
         return new CombatResult(
@@ -396,8 +388,8 @@ class CombatService
             attacker: $attacker,
             defender: $defender,
             events: $events,
-            goldChange: $goldChange,
-            xpChange: $xpChange,
+            goldChange: $goldReward,
+            xpChange: $xp,
             leveledUp: $levelResult['leveled_up'],
             rounds: $rounds,
             knockout: $knockout,
