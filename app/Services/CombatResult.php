@@ -26,13 +26,14 @@ final readonly class CombatResult
         public bool $leveledUp,
         public int $rounds,
         public bool $knockout,
+        public bool $rewardCapped = false,
     ) {}
 
     /**
      * Render-ready plain array. gold_change/xp_change are from the
      * attacker's perspective, matching the combat_logs convention.
      *
-     * @return array{winner_name: string, loser_name: string, attacker_name: string, defender_name: string, knockout: bool, rounds: int, gold_change: int, xp_change: int, leveled_up: bool, events: array, attacker_health: int, defender_health: int}
+     * @return array{winner_name: string, loser_name: string, attacker_name: string, defender_name: string, knockout: bool, rounds: int, attacker_won: bool, reward_capped: bool, gold_change: int, xp_change: int, leveled_up: bool, events: array, attacker_health: int, defender_health: int}
      */
     public function toArray(): array
     {
@@ -43,6 +44,9 @@ final readonly class CombatResult
             'defender_name' => $this->displayName($this->defender),
             'knockout' => $this->knockout,
             'rounds' => $this->rounds,
+            // Not inferable from xp_change: a win past the ADR-005 cap pays 0.
+            'attacker_won' => $this->winner->id === $this->attacker->id,
+            'reward_capped' => $this->rewardCapped,
             'gold_change' => $this->goldChange,
             'xp_change' => $this->xpChange,
             'leveled_up' => $this->leveledUp,

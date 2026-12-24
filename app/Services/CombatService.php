@@ -52,6 +52,12 @@ class CombatService
     /** Anti-farming: XP is halved if winner.level > loser.level + FARM_GAP. */
     public const FARM_GAP = 5;
 
+    /** An attacker is paid for this many wins over one defender per window (ADR-005). */
+    public const REPEAT_PAID_WINS = 6;
+
+    /** The trailing window REPEAT_PAID_WINS is counted over. */
+    public const REPEAT_WINDOW_HOURS = 24;
+
     /**
      * RNG is constructor-injected so tests are deterministic: prod gets the
      * default secure CSPRNG engine, tests pass a seeded Mt19937 engine.
@@ -136,6 +142,24 @@ class CombatService
 
             return $this->persistOutcome($attacker, $defender, $sim);
         });
+    }
+
+    /**
+     * How many more wins over this defender will still pay the attacker. A paid
+     * win is exactly a log row with xp_change > 0 (only the attacker is paid),
+     * so a capped win does not extend the window. The Battle page reads this for
+     * display; the count that decides is the one inside resolve()'s transaction.
+     */
+    public function paidWinsLeft(Character $attacker, Character $defender): int
+    {
+        $paid = CombatLog::query()
+            ->where('attacker_id', $attacker->id)
+            ->where('defender_id', $defender->id)
+            ->where('xp_change', '>', 0)
+            ->where('created_at', '>', now()->subHours(self::REPEAT_WINDOW_HOURS))
+            ->count();
+
+        return max(0, self::REPEAT_PAID_WINS - $paid);
     }
 
     /**
@@ -338,7 +362,9 @@ class CombatService
         // ADR-005: only the attacker is ever paid; a defender chose no fight.
         // The is_bot half keeps ADR-006 §5 true for any caller that sends a bot
         // to attack (the game has none). Nothing here draws from the RNG.
-        $paid = $winnerKey === 'attacker' && ! $attacker->is_bot;
+        $attackerWon = $winnerKey === 'attacker';
+        $capped = $attackerWon && $this->paidWinsLeft($attacker, $defender) === 0;
+        $paid = $attackerWon && ! $capped && ! $attacker->is_bot;
 
         $goldReward = 0;
         $xp = 0;
@@ -393,6 +419,7 @@ class CombatService
             leveledUp: $levelResult['leveled_up'],
             rounds: $rounds,
             knockout: $knockout,
+            rewardCapped: $capped,
         );
     }
 }
