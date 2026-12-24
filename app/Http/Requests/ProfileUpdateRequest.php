@@ -23,6 +23,10 @@ class ProfileUpdateRequest extends FormRequest
                 'string',
                 'lowercase',
                 'email',
+                // @bots.invalid is the bot roster's (audit B-04). ascii, because
+                // MySQL compares 'bóts' equal to 'bots'.
+                'ascii',
+                'doesnt_end_with:@bots.invalid',
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
