@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // One throttle hit must not buy an unbounded batch of actions. After
         // the throttle, so a rejected request still counts against it.
         $middleware->appendToGroup('web', LimitLivewirePayload::class);
+        // A password change ends every other session (security review S-10).
+        // Adds AuthenticateSession to the web group, /livewire/update included.
+        $middleware->authenticateSessions();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
