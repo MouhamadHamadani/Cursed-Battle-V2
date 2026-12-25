@@ -1,6 +1,6 @@
 # ADR-005: Farming and Reward Controls
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-25, owner), with the values in "Owner decision" below
 **Date:** 2026-09-30
 **Deciders:** Mouhamad (project owner)
 **Related:**
@@ -9,6 +9,28 @@
 - [ADR-002](ADR-002-timed-sessions.md) fork 1.
 
 **Supersedes:** nothing. If accepted, ADR-001 gets a dated addendum covering the paid side, the per-victim cap and release protection (Action Items). ADR-001's decision text is not edited.
+
+---
+
+## Owner decision (2026-12-25)
+
+Accepted by the owner. Where this section differs from the text below, this section wins.
+
+| Question | Decision |
+|---|---|
+| Per-victim cap (fork 1) | **6** paid wins per (attacker, defender) in a trailing **24 h**. Later fights still happen and pay nothing. |
+| Release protection (fork 2) | **10 minutes** after leaving hospital, for **humans only. Bots (`is_bot`) are exempt.** |
+| Daily reward cap, energy or nerve cost (fork 3) | None. |
+| Who is paid (fork 4) | **Only the attacker.** |
+| `FARM_GAP` (fork 5) | **5 → 2.** |
+| Re-roll pricing (fork 6) | Unchanged. |
+| Forks 7, 8 and 9 | As written, except that protection does not apply to bots. |
+
+**The bot exemption is the owner's decision and differs from this ADR's recommendation** (fork 2 and fork 9: protection for every character, NPCs included). Its effect: a bot is revealable and attackable the moment it leaves hospital, as before. The per-victim cap does apply to bots.
+
+**Known limit, accepted and not fixed here:** one strong player can still keep many bots hospitalized (exploit proof `tests/Exploits/BotLoopTest.php`, B-01). The cap limits the pay per bot, not how many bots one player can hold.
+
+**Open questions, as closed for implementation.** DB-5: the index is `(attacker_id, defender_id, created_at)`. DB-6: the count runs after `lockBoth()`, and two fights on the same pair cannot overlap, so correctness does not depend on the isolation level. DB-7: `created_at` stays written by Eloquent from the app clock. EA-1 to EA-3 and BA-1 to BA-3: see the measurements in `docs/balance/adr-005-rerun-2026-12-25.md`; what they do not cover is listed there.
 
 ---
 
@@ -366,20 +388,20 @@ This is a tunable-only change under ADR-001 and can land separately. It is liste
 |---|---|---|---|
 | `REPEAT_WINDOW_HOURS` (W) | **24** | `CombatService` | The trailing window for the per-victim cap. A choice of unit, not a report number; R scales with it. |
 | `REPEAT_PAID_WINS` (R) | **6** | `CombatService` | Paid wins per (attacker, defender) per window. Derived from §6c's 4-a-day honest mean plus headroom for clustering (≈ 95% of honest wins still paid, closed form, BA-1). Cuts a ring's per-alt yield by 87.5% (k = 1 closed once halved). 4 closes k ≤ 2 but clips ≈ 20% of honest play; 8 clips ≈ 1%. |
-| `RELEASE_PROTECTION_MINUTES` (P) | **owner to choose; evidence needed** (the report supports only > 0 s, §5e) | `CombatService`, read by `Character::isProtected()` | The victim is unhittable for P / (30 + P) of each cycle; at most 60 / (30 + P) fights per hour against one character. 0 = today. |
+| `RELEASE_PROTECTION_MINUTES` (P) | **10** (owner, 2026-12-25; humans only, bots exempt) | `CombatService`, read by `Character::isProtected()` | The victim is unhittable for P / (30 + P) of each cycle; at most 60 / (30 + P) fights per hour against one character. 0 = today. |
 | `FARM_GAP` | **5 → 2** (range 2–3, §6a); tunable-only under ADR-001 | `CombatService` | Halving starts where §2B's win rate reaches 94%; first-4 h ring −35% gold / −33% XP (closed form). Not the F-01 fix. |
 
 Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL` (20 / 5; "no change until a sink exists", §6a), `XP_BASE` / `XP_PER_LEVEL` (50 / 10), `REROLL_BASE` (10), and every ADR-002 and ADR-003 constant.
 
 ## Action Items
 
-1. [ ] Owner answers forks 1–9 and the tunables. Only the owner sets Status to Accepted.
-2. [ ] Before any code:
+1. [x] Owner answers forks 1–9 and the tunables. Only the owner sets Status to Accepted.
+2. [x] Before any code:
    - database-expert answers DB-5 to DB-7;
    - exploit-auditor answers EA-1 to EA-3;
    - balance-analyst confirms R and W (BA-1) and simulates `FARM_GAP` 2 (BA-2).
-3. [ ] Migration: the composite index on `combat_logs` in the shape DB-5 settles. It must run on SQLite (the test suite) and on MySQL.
-4. [ ] `CombatService`:
+3. [x] Migration: the composite index on `combat_logs` in the shape DB-5 settles. It must run on SQLite (the test suite) and on MySQL.
+4. [x] `CombatService`:
    - attacker-only payout;
    - `REPEAT_WINDOW_HOURS` / `REPEAT_PAID_WINS` / `RELEASE_PROTECTION_MINUTES`;
    - `paidWinsInWindow()` inside the transaction;
@@ -387,14 +409,14 @@ Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL`
    - the protected-defender check in `assertCanFight()`.
    
    `CombatResult` gets `rewardCapped`, included in `toArray()`.
-5. [ ] `Character::isProtected()`; the `OpponentService::find()` eligibility threshold; `current()` returns null for a protected mark.
-6. [ ] Battle UI (presentational only):
+5. [x] `Character::isProtected()`; the `OpponentService::find()` eligibility threshold; `current()` returns null for a protected mark.
+6. [x] Battle UI (presentational only):
    - "no bounty left" on the mark card when `paidWinsLeft()` is 0;
    - a capped-win line in the result modal;
    - the protected-target refusal copy.
    
    Optionally, the Hospital page shows when protection ends.
-7. [ ] Tests, seeded and time-travelled (`travel()`, no new RNG):
+7. [x] Tests, seeded and time-travelled (`travel()`, no new RNG):
    - A defender that wins is paid nothing, and the log reads 0 / 0. This rewrites `CombatServiceTest.php:862` ("…while the defender is paid") and the defender-win branch of `:903`.
    - The 7th win over one defender inside 24 h pays 0 / 0, still hospitalizes the loser, and sets `rewardCapped`.
    - After `travel(24)->hours()` it pays again.
@@ -402,12 +424,12 @@ Unchanged: `HOSPITAL_MINUTES` (30), `GOLD_REWARD_BASE` / `GOLD_REWARD_PER_LEVEL`
    - Halved wins count as paid.
    - A capped fight's `events` are identical to an uncapped mirror under the same seed.
    - Protection: a released character is neither revealed nor attackable for P minutes (both before and under the lock), can attack meanwhile, and is revealed again after P. `current()` treats a protected mark as no mark, so the replacement is free.
-8. [ ] Rewrite the `tests/Exploits` placeholders against the accepted rule:
+8. [x] Rewrite the `tests/Exploits` placeholders against the accepted rule:
    - `AltRingFarmingTest`: measure over at least 24 h (the cap's burst makes 4 h meaningless), with the ceiling taken from fork 1c's arithmetic.
    - `RepeatVictimGriefTest`: the victim gets at least P minutes per cycle, and the griefer is paid at most R times per 24 h. The old 25% placeholder would need P ≥ 90.
-9. [ ] `FARM_GAP` 5 → 2 as its own commit (tunable-only). Update the boundary dataset at `CombatServiceTest.php:832-860`.
-10. [ ] At acceptance, add a dated addendum to ADR-001 (not done by this ADR) covering: only the attacker is paid; the per-victim cap; release protection; the `FARM_GAP` value.
-11. [ ] Docs:
+9. [x] `FARM_GAP` 5 → 2 as its own commit (tunable-only). Update the boundary dataset at `CombatServiceTest.php:832-860`.
+10. [x] At acceptance, add a dated addendum to ADR-001 (not done by this ADR) covering: only the attacker is paid; the per-victim cap; release protection; the `FARM_GAP` value.
+11. [x] Docs:
     - CLAUDE.md, Combat section: who is paid, the cap, protection.
     - README quick reference.
     - DEPLOY.md playtest checklist: the audit's repeat-pair SQL now shows paid wins as `xp_change > 0`.

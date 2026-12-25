@@ -373,12 +373,12 @@ test('hospitalized marks inside the window are neither counted toward the floor 
     expect(array_intersect($drawn, Arr::flatten($hospitalized)))->toBeEmpty();
 });
 
-test('a hospital stay that has ended counts the mark as eligible again', function () {
+test('once a hospital stay and its release protection have passed, the mark is eligible again', function () {
     $me = fighter(['level' => 5, 'gold' => 100]);
     $back = marksAt([5 => 5], ['hospitalized_until' => now()->addMinutes(10)]);
     marksAt([12 => 1]);
 
-    $this->travel(11)->minutes();
+    $this->travel(10 + CombatService::RELEASE_PROTECTION_MINUTES + 1)->minutes();
 
     expect(array_diff(drawnMarks($me), Arr::flatten($back)))->toBeEmpty();
 });

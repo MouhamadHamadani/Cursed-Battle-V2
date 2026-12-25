@@ -56,6 +56,9 @@ final class Player
 
     public int $halvedWins = 0;
 
+    /** Wins past the ADR-005 per-victim cap: fought, paid nothing. */
+    public int $cappedWins = 0;
+
     public int $noTarget = 0;
 
     public int $declined = 0;
@@ -354,6 +357,7 @@ final class Player
             $gold = (int) $this->c->gold - $g0;
             $xp = Sim::lifetimeXp($this->c) - $x0;
             $this->wins++;
+            $this->cappedWins += $r->rewardCapped ? 1 : 0;
             $this->kos += $r->knockout ? 1 : 0;
             $this->goldCombat += $gold;
             $this->xpCombat += $xp;
@@ -470,7 +474,15 @@ final class Player
                 $t = min($t, CarbonImmutable::instance($c->hospitalized_until));
             }
             if ($this->lastNoTarget) {
-                $release = Character::whereKeyNot($c->id)->where('hospitalized_until', '>', $now)->min('hospitalized_until');
+                // A human mark is revealable only once its release protection has passed (ADR-005).
+                $protected = CombatService::RELEASE_PROTECTION_MINUTES;
+                $release = Character::whereKeyNot($c->id)->where('is_bot', false)
+                    ->where('hospitalized_until', '>', $now->subMinutes($protected))->min('hospitalized_until');
+                if ($release !== null) {
+                    $t = min($t, CarbonImmutable::parse($release)->addMinutes($protected));
+                }
+                $release = Character::whereKeyNot($c->id)->where('is_bot', true)
+                    ->where('hospitalized_until', '>', $now)->min('hospitalized_until');
                 if ($release !== null) {
                     $t = min($t, CarbonImmutable::parse($release));
                 }

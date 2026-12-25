@@ -253,20 +253,17 @@ test('a bot win replays a human-defender win draw for draw: the guard consumes n
         ->and($logs[0]->events)->toBe($logs[1]->events);
 });
 
-test('a human defender that wins is still paid exactly as before (the guard is bot-only, not ADR-005 fork 4)', function () {
+test('a human defender that wins is paid nothing either: only the attacker is paid (ADR-005 fork 4)', function () {
     [$attacker, $human] = botDuel(defenderIsBot: false);
 
     $result = botCombat()->resolve($attacker, $human);
 
     $human = $human->fresh();
-    // 99 + the level-1 loser's xp is past the 100 threshold: level up, 59 carried, new max HP.
     expect($result->winner->id)->toBe($human->id)
-        ->and($result->leveledUp)->toBeTrue()
-        ->and($human->gold)->toBe(7 + CombatService::GOLD_REWARD_BASE + 1 * CombatService::GOLD_REWARD_PER_LEVEL)
-        ->and($human->level)->toBe(2)
-        ->and($human->xp)->toBe(99 + CombatService::XP_BASE + 1 * CombatService::XP_PER_LEVEL - 100)
-        ->and($human->max_health)->toBe(1010)
-        // The log has always reported 0 / 0 for a defender win.
+        ->and($result->leveledUp)->toBeFalse()
+        ->and($human->gold)->toBe(7)
+        ->and($human->level)->toBe(1)
+        ->and($human->xp)->toBe(99)
         ->and($result->goldChange)->toBe(0)
         ->and($result->xpChange)->toBe(0);
 });

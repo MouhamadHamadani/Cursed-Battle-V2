@@ -47,7 +47,9 @@ class RegisteredUserController extends Controller
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
+            // @bots.invalid is the bot roster's (audit B-04). ascii, because MySQL
+            // compares 'bóts' equal to 'bots'.
+            'email' => ['required', 'string', 'lowercase', 'email', 'ascii', 'doesnt_end_with:@bots.invalid', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 

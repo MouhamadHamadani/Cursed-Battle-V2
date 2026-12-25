@@ -131,6 +131,10 @@
                                 @if ($this->opponent->is_bot)
                                     <x-label as="span" @class(['block text-center text-xs uppercase tracking-widest mt-1', 'text-yellow-600' => ! $cannotFight, 'text-stone-400' => (bool) $cannotFight])>{{ __('Mercenary') }}</x-label>
                                 @endif
+                                {{-- ADR-005: said before the swing, so nobody fights for pay unawares. --}}
+                                @if ($this->bountySpent)
+                                    <p class="mt-2 font-sans text-xs text-stone-400">{{ __('No bounty left on this one today.') }}</p>
+                                @endif
                             </div>
 
                             <div class="relative mt-4 grid grid-cols-2 gap-4 text-center">
@@ -224,9 +228,7 @@
     {{-- Result --}}
     @if ($lastFight)
         @php
-            // xp_change is non-zero only when the attacker won (CombatResult),
-            // so it is an exact win test without needing character ids here.
-            $won = $lastFight['xp_change'] > 0;
+            $won = $lastFight['attacker_won'];
             $banner = ($won ? 'victory' : 'defeated').' ('.rand(1, 2).').png';
         @endphp
 
@@ -272,6 +274,10 @@
                         </x-label>
                     </div>
                 </div>
+
+                @if ($lastFight['reward_capped'])
+                    <p class="mt-4 font-sans text-sm text-center text-stone-400">{{ __('No bounty: thou hast taken all this one will pay today.') }}</p>
+                @endif
 
                 <div class="flex flex-wrap justify-center gap-4 mt-5">
                     @if ($lastFight['knockout'])

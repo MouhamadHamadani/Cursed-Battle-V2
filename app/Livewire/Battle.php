@@ -60,7 +60,15 @@ class Battle extends Component
     #[On('character-updated')]
     public function refreshCharacter(): void
     {
-        unset($this->character, $this->opponent, $this->searchCost);
+        unset($this->character, $this->opponent, $this->searchCost, $this->bountySpent);
+    }
+
+    /** True when a win over the revealed mark would pay nothing (ADR-005). */
+    #[Computed]
+    public function bountySpent(): bool
+    {
+        return $this->opponent !== null
+            && app(CombatService::class)->paidWinsLeft($this->character, $this->opponent) === 0;
     }
 
     /** Gold the next search costs: 0 for the first, escalating per re-roll. */
@@ -111,7 +119,7 @@ class Battle extends Component
     /** Drop every computed cache and tell the status bar to re-read. */
     private function refreshState(): void
     {
-        unset($this->character, $this->opponent, $this->searchCost);
+        unset($this->character, $this->opponent, $this->searchCost, $this->bountySpent);
         $this->dispatch('character-updated');
     }
 

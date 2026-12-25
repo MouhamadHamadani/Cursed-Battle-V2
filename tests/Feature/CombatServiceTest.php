@@ -613,7 +613,7 @@ test('winner xp and gold reward are both halved by the anti-farm gap when a high
     $result = (new CombatService(new Randomizer(new Mt19937(12345))))->resolve($attacker, $defender);
 
     // xp = XP_BASE 50 + loser.level(1) * XP_PER_LEVEL 10 = 60; winner.level(20) >
-    // loser.level(1) + FARM_GAP(5) is true, so it's halved: floor(60 / 2) = 30.
+    // loser.level(1) + FARM_GAP(2) is true, so it's halved: floor(60 / 2) = 30.
     expect($result->xpChange)->toBe(30);
 
     // Same gate, same halving: gold = GOLD_REWARD_BASE(20) + loser.level(1) *
@@ -710,7 +710,7 @@ test('an exact remaining-hp tie after the round cap is resolved in the defenders
     expect($attacker->health)->toBe(40); // 50 - 10 rounds * 1 dmg each
     expect($attacker->isHospitalized())->toBeTrue(); // the loser is hospitalized
     expect($attacker->gold)->toBe(100); // untouched despite losing — gold is minted, not stolen
-    expect($defender->gold)->toBe(CombatService::GOLD_REWARD_BASE + 1 * CombatService::GOLD_REWARD_PER_LEVEL); // loser.level(1)
+    expect($defender->gold)->toBe(0); // winning the tiebreak as defender pays nothing (ADR-005)
 });
 
 // ---------------------------------------------------------------------------
@@ -857,9 +857,12 @@ test('the anti-farm halving starts strictly past FARM_GAP: a gap of exactly FARM
 })->with([
     'gap of exactly FARM_GAP' => [CombatService::FARM_GAP, false],
     'gap of FARM_GAP + 1' => [CombatService::FARM_GAP + 1, true],
+    // Literal, so a retune of FARM_GAP cannot pass unnoticed (ADR-005: 5 to 2).
+    'two levels above pays in full' => [2, false],
+    'three levels above is halved' => [3, true],
 ]);
 
-test('a fight the attacker loses logs no gold or xp from the attackers side, while the defender is paid', function () {
+test('only the attacker is paid: a defender that wins gets no gold and no xp, and the log reads 0 / 0', function () {
     // Same fixture as the higher-speed-defender test above: the defender acts
     // first and one-shots the attacker.
     $attacker = Character::forceCreate([
@@ -894,13 +897,14 @@ test('a fight the attacker loses logs no gold or xp from the attackers side, whi
     expect($log->gold_change)->toBe(0);
     expect($log->xp_change)->toBe(0);
 
-    // The reward is real — it just is not the attacker's to report.
+    // ADR-005 fork 4: defending pays nothing. The loser is still hospitalized.
     expect($attacker->refresh()->gold)->toBe(50);
-    expect($defender->refresh()->gold)->toBe(CombatService::GOLD_REWARD_BASE + 1 * CombatService::GOLD_REWARD_PER_LEVEL);
-    expect($defender->xp)->toBe(CombatService::XP_BASE + 1 * CombatService::XP_PER_LEVEL);
+    expect($attacker->isHospitalized())->toBeTrue();
+    expect($defender->refresh()->gold)->toBe(0);
+    expect($defender->xp)->toBe(0);
 });
 
-test('across many seeded fights the loser never gains or loses gold and the winner gains exactly the formula reward', function () {
+test('across many seeded fights the loser never gains or loses gold and only a winning attacker gains the formula reward', function () {
     // Regression guard for the 2026-09-04 mint. The defect it exists to catch is
     // a fight that moves the loser's gold at all, or pays a reward that is not
     // BASE + loser.level * PER_LEVEL (halved past FARM_GAP). The fighters are
@@ -939,7 +943,8 @@ test('across many seeded fights the loser never gains or loses gold and the winn
         }
 
         expect(Character::find($result->loser->id)->gold)->toBe($loser['gold']);
-        expect(Character::find($result->winner->id)->gold)->toBe($winner['gold'] + $reward);
+        $paid = $result->winner->id === $attacker->id ? $reward : 0;
+        expect(Character::find($result->winner->id)->gold)->toBe($winner['gold'] + $paid);
     }
 
     // Not vacuous: both sides won some fights, so both persistence paths ran.

@@ -3,6 +3,7 @@
 use App\Models\Character;
 use App\Models\CombatLog;
 use App\Models\Item;
+use App\Services\CombatService;
 use App\Services\GameActionException;
 use App\Services\MarketService;
 use App\Services\WorkService;
@@ -81,12 +82,13 @@ test('5a ring of k passive level-1 alts', function () {
                     Sim::fmt($g['median']).' ('.Sim::fmt($g['p10']).'–'.Sim::fmt($g['p90']).')',
                     Sim::fmt($p->goldWork / $hours), Sim::fmt($x['median']).' ('.Sim::fmt($x['p10']).'–'.Sim::fmt($x['p90']).')',
                     'L'.$p->endLevel(), $p->refillEnergy, $p->rerollSpend,
-                    Sim::pct($p->halvedWins / max(1, $p->wins)), $p->levelAt[7] ?? null ? Sim::fmt($p->levelAt[7], 1).' h' : '—',
+                    Sim::pct($p->halvedWins / max(1, $p->wins)), Sim::pct($p->cappedWins / max(1, $p->wins)),
+                    isset($p->levelAt[CombatService::FARM_GAP + 2]) ? Sim::fmt($p->levelAt[CombatService::FARM_GAP + 2], 1).' h' : '—',
                     implode('/', array_map(fn ($r) => $r->buyoutAt === null ? '—' : Sim::fmt($r->buyoutAt, 1), $seedRows))];
             }
         }
         Sim::emit('ring-5a.md', "### {$hours}-hour window, 3 seeds (median (p10–p90); other columns from seed 101)\n\n".Sim::table(
-            array_merge(RING_HEAD, ['halved share of wins', 'reached L7 (FARM_GAP passes the L1 alts) at', 'catalogue buy-out at, h (per seed)']), $rows));
+            array_merge(RING_HEAD, ['halved share of wins', 'capped (unpaid) share of wins', 'reached L'.(CombatService::FARM_GAP + 2).' (FARM_GAP passes the L1 alts) at', 'catalogue buy-out at, h (per seed)']), $rows));
     }
 
     expect(true)->toBeTrue();
@@ -159,7 +161,7 @@ test('5b two same-level accounts trading wins', function () {
 });
 
 test('5c level-up refill amplifier: main defends mid-shift', function () {
-    Sim::reset('ring-5c.md', "## 5c Level-up refill amplifier (forced main + 5 passive level-1 alts, 24 h)\n\n- attack-mode: the 5a `+work` policy.\n- defend-mode: the main starts a shift whenever it is idle with energy, and every alt that is out of hospital attacks it at once (resolve(alt, main); the UI would need that alt's reveal to land on the main). The main wins as defender and is paid, and any level-up refill lands on the bar the shift just emptied.");
+    Sim::reset('ring-5c.md', "## 5c Level-up refill amplifier (forced main + 5 passive level-1 alts, 24 h)\n\n- attack-mode: the 5a `+work` policy.\n- defend-mode: the main starts a shift whenever it is idle with energy, and every alt that is out of hospital attacks it at once (resolve(alt, main); the UI would need that alt's reveal to land on the main). The main wins as defender (unpaid since ADR-005), so no level-up refill can come from those wins.");
     $hours = 24;
     $rows = [];
 

@@ -737,6 +737,17 @@ php artisan config:clear && php artisan config:cache   # an edit to .env does no
 
 **What it does not do:** one person can still register several accounts with the same code (F-01 to F-03), and the bot farm (ADR-006 audit finding B-01: one strong account can take all 36 bots) was accepted by the owner **for the invite-only closed test only**. Do not open registration beyond invited testers without revisiting both.
 
+**Watch for rings during the playtest.** Since ADR-005, a paid win is a `combat_logs` row with `xp_change > 0`, and no pair should show more than 6 of them in 24 hours. Pairs that sit at the cap day after day are the ones to look at:
+
+```sql
+SELECT attacker_id, defender_id, DATE(created_at) AS day,
+       SUM(xp_change > 0) AS paid_wins, COUNT(*) AS fights
+FROM combat_logs
+GROUP BY attacker_id, defender_id, day
+HAVING paid_wins >= 6
+ORDER BY fights DESC;
+```
+
 ### Layer 2 (optional): close the door at nginx too. No code change is needed
 
 **Option 1: a shared secret on the registration URL** (testers register once, using the password you give them):

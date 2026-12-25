@@ -23,9 +23,18 @@ class ProfileUpdateRequest extends FormRequest
                 'string',
                 'lowercase',
                 'email',
+                // @bots.invalid is the bot roster's (audit B-04). ascii, because
+                // MySQL compares 'bóts' equal to 'bots'.
+                'ascii',
+                'doesnt_end_with:@bots.invalid',
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Moving the account to another address takes the password, so a
+            // stolen session cannot do it (security review S-11).
+            'current_password' => $this->input('email') === $this->user()->email
+                ? ['exclude']
+                : ['required', 'current_password'],
         ];
     }
 }

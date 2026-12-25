@@ -52,6 +52,11 @@ class NewPasswordController extends Controller
             }
         );
 
+        // "No such user" reads like a bad token, or this form answers who plays here.
+        if ($status == Password::INVALID_USER) {
+            $status = Password::INVALID_TOKEN;
+        }
+
         // If the password was successfully reset, we will redirect the user back to
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.

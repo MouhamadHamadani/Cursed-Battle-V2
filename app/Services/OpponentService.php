@@ -56,7 +56,8 @@ class OpponentService
      * The mark currently revealed, or null if there is none.
      *
      * A reveal the game itself invalidated — the mark got hospitalized after
-     * being revealed, or was deleted — reads as no mark at all, which makes the
+     * being revealed (or is still under release protection), or was deleted —
+     * reads as no mark at all, which makes the
      * replacement free (cost() prices off this). The player paid for a usable
      * target and did not get to use it; charging again for the game's own doing
      * would be a bug, not a balance choice.
@@ -76,7 +77,7 @@ class OpponentService
 
         $opponent = Character::with('user')->find($character->opponent_id);
 
-        return $opponent === null || $opponent->isHospitalized() ? null : $opponent;
+        return $opponent === null || $opponent->isHospitalized() || $opponent->isProtected() ? null : $opponent;
     }
 
     /**
@@ -96,7 +97,8 @@ class OpponentService
      * Only marks within LEVEL_WINDOW levels of the seeker are revealed; the
      * window widens a level at a time until MIN_ELIGIBLE_MARKS eligible marks
      * are in reach or it covers the whole pool. "Eligible" is: not the seeker,
-     * not the mark being rejected, not hospitalized. Nobody eligible at any
+     * not the mark being rejected, not hospitalized and, for a human, not under
+     * release protection. Nobody eligible at any
      * distance is the only way to get "no one else to face".
      *
      * @throws GameActionException
@@ -129,7 +131,11 @@ class OpponentService
                 ->whereKeyNot($fresh->id)
                 // A paid re-roll that hands back the same face is not a re-roll.
                 ->when($rejectedId, fn ($query) => $query->whereKeyNot($rejectedId))
-                ->where(fn ($query) => $query->whereNull('hospitalized_until')->orWhere('hospitalized_until', '<=', now()));
+                // The query form of isHospitalized() / isProtected() (ADR-005).
+                ->where(fn ($query) => $query
+                    ->whereNull('hospitalized_until')
+                    ->orWhere('hospitalized_until', '<=', now()->subMinutes(CombatService::RELEASE_PROTECTION_MINUTES))
+                    ->orWhere(fn ($bot) => $bot->where('is_bot', true)->where('hospitalized_until', '<=', now())));
 
             $radius = $this->windowRadius($eligible, $fresh->level);
 
